@@ -55,12 +55,16 @@
     L('silver', 'Session', 'Whole tune, steady', 0, 65, 'silver-high-b-part'),
     L('silver', 'Full tilt', 'Whole tune, plan target', 0, 80, 'silver-session'),
     // Tier 5: reels
-    L('drowsy', 'Warm-up', 'A part, slow', 1, 50, 'silver-session'),
+    ...three('mcleods', 50, 65, 85, 'silver-session'),
+    ...three('blacksmith', 50, 65, 85, 'mcleods-session'),
+    L('drowsy', 'Warm-up', 'A part, slow', 1, 50, 'blacksmith-session'),
     L('drowsy', 'B part', 'B part, slow', 2, 50, 'drowsy-warm-up'),
     L('drowsy', 'Session', 'Whole tune, steady', 0, 65, 'drowsy-b-part'),
     L('drowsy', 'Full tilt', 'Whole tune, quick', 0, 85, 'drowsy-session'),
+    ...three('maid', 50, 65, 85, 'drowsy-session'),
+    ...three('cooleys', 50, 65, 85, 'maid-session'),
     // The final boss
-    L('apron', 'Warm-up', 'A part, slow', 1, 50, 'drowsy-session'),
+    L('apron', 'Warm-up', 'A part, slow', 1, 50, 'cooleys-session'),
     L('apron', 'Drill 1', 'B part bars 1–2, four times', 3, 45, 'apron-warm-up', { repeat: 4 }),
     L('apron', 'Drill 2', 'B part bars 3–4, four times', 4, 45, 'apron-drill-1', { repeat: 4 }),
     L('apron', 'B part', 'Whole B part, slow', 2, 50, 'apron-drill-2'),

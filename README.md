@@ -36,13 +36,17 @@ you haven't beaten.
 - **Perfect** (within 70 ms) is worth 100 and **Good** is worth 50. Every 10
   notes in a row raise the multiplier, up to ×4. A miss resets it.
 - Grades: S is 95% accuracy or more, A is 85%, B is 70%, C is 50%.
-- A B or better unlocks the next level. Each tune's Session level unlocks the next tune. The ladder
-  so far: The Kettle's On → John Ryan's Polka → Egan's Polka → Maggie in the Woods → Britches Full of
-  Stitches, and separately Mussels in the Corner → Ballydesmond Polka → Denis Murphy's Slide → the jigs
-  (Irish Washerwoman, Merrily Kiss the Quaker, Haste to the Wedding, Out on the Ocean, Blarney
-  Pilgrim, Swallowtail) → the Kesh Jig → The Silver Spear → Drowsy Maggie → **The Mason's Apron** (the final boss). More tunes are being
-  added in batches, aiming for about 28. The Apron has two short B part drills, each played four times,
-  before you take on the whole tune.
+- A B or better unlocks the next level. Each tune's Session level unlocks the next tune. There are
+  27 tunes, easiest first, and The Mason's Apron is the final boss:
+  - **Polkas:** The Kettle's On, John Ryan's, Egan's, Maggie in the Woods, Britches Full of Stitches.
+    Mussels in the Corner is always open (week 1 of the practice plan) and leads on to the Ballydesmond
+    Polka and Denis Murphy's Slide.
+  - **Jigs:** The Irish Washerwoman, Merrily Kiss the Quaker, Haste to the Wedding, Out on the Ocean,
+    The Blarney Pilgrim, The Swallowtail, the Kesh, Morrison's.
+  - **Hornpipes:** Harvest Home, The Boys of Bluehill.
+  - **Reels:** Soldier's Joy, St. Anne's, The Silver Spear, Miss McLeod's, The Merry Blacksmith,
+    Drowsy Maggie, The Maid Behind the Bar, Cooley's, then **The Mason's Apron**. The Apron has two
+    short B part drills, each played four times, before you take on the whole tune.
 - **The Kettle's On** is an original polka written for this app. It's the easiest tune in the game:
   all first position, frets 0 to 4 on four strings.
 - One run a day keeps your daily streak going.
@@ -131,6 +135,9 @@ Bars are counted from 0. Then run `python3 build.py` to rebuild the single file.
 - The six batch-2 jigs at 60, 90 and 120 bpm: every pick heard once, 98–100% judged right
   (Merrily Kiss the Quaker at 120 bpm was 231 of 236; the slips are low open strings mistaken
   for one of their overtones).
+- Batch 3 (Morrison's, Harvest Home, Boys of Bluehill, Soldier's Joy, St. Anne's) and batch 4
+  (Miss McLeod's, Merry Blacksmith, Maid Behind the Bar, Cooley's): every pick heard once, 98–100%
+  judged right at every tempo.
 - 16 of 17 deliberate wrong notes (1 or 2 frets off) caught.
 - End to end in Chrome with the fake guitar audio fed in as the microphone: Mussels in the Corner 116/116
   notes followed; Kesh Jig 179/180, with one note the app skipped and then carried on.

@@ -619,6 +619,42 @@ L:1/8
 K:D
 |:de|"D"f2fg fedB|A2F2 DFAF|"G"B2G2 DGBG|"A7"ABAG F2A2|"D"f2fg fedB|A2F2 DFAF|"G"BGBd "A7"cAce|"D"d2f2 d2:|
 |:ag|"D"f2fe defg|"G"a2g2 g2gf|"A7"efed cdeg|"D"b2a2 "A7"a2ag|"D"f2fe defg|"G"a2g2 "Em"g2gf|"A7"efed cdeg|"D"f2d2 d2:|`
+    },
+    {
+      id: 'mcleods', name: "Miss McLeod's Reel", meta: 'Reel · key of G · 4/4', bpm: 60,
+      tip: 'A Scottish tune that every Irish and Newfoundland session knows. The B part jumps up to high G; watch the quick climb to high C (8th fret, high e) in its 4th bar.',
+      abc: `M:C|
+L:1/8
+K:G
+BA|:"G"G2BG DGBG|B2BA BcBA|G2BG DGBG|"D"A2AG "Am"AcBA|"G"G2BG DGBG|B2BA B2d2|"Em"e3f edef|"G"gedB "Am"AcBA:|
+|:"G"G2gf "Em"edeg|"G"B2BA BcBA|G2gf "Em"edeg|"D"a2ag "Am"ac'ba|"G"g2gf "Em"edeg|"G"BcBA B2d2|"Em"edcB "C"cdef|"G"gedB "G"A2G2:|`
+    },
+    {
+      id: 'blacksmith', name: 'The Merry Blacksmith', meta: 'Irish reel · key of D · 4/4', bpm: 60,
+      tip: 'Also called The Boys of the Lake. The A part rolls around the open A and D strings; the B part starts with a jump up to high C# (9th fret, high e).',
+      abc: `M:C|
+L:1/8
+K:D
+A|:d2dA BAFA|AFdA BAFA|ABde f2ed|Beed Beef|d3A BAFA|AFdA BAFA|ABde f2ec|dBAF D4:|
+|:ac'ag fafe|d3A BAFA|ABde f2ed|Beed Beef|ac'ag fafe|d3A BAFA|ABde f2ec|dBAF D4:|`
+    },
+    {
+      id: 'maid', name: 'The Maid Behind the Bar', meta: 'Irish reel · key of D · 4/4', bpm: 60,
+      tip: 'A big session reel (Aly Bain\'s setting). The B part opens on a long high A and then races; practise the B part halves first.',
+      abc: `M:C|
+L:1/8
+K:D
+DE||FAAB AFED|FAAB A2de|fBBA Bcde|f2gf edBA|FAAB AFED|FAAB ABde|fBBA BcdB|[1 AFEF D2DE:|[2 AFEF D2z2||
+|:a3g fdde|fdad fddf|efga beef|gebe geeg|faaf bfaf|defd efde|fBBA BcdB|AFEF D4:|`
+    },
+    {
+      id: 'cooleys', name: "Cooley's Reel", meta: 'Irish reel · E minor · 4/4', bpm: 60,
+      tip: 'Maybe the most played reel in the world, named after the accordion player Joe Cooley. The last step before the Apron: driving low E-string notes against the open B string.',
+      abc: `M:C|
+L:1/8
+K:Em
+F|EBBA B2EB|B2AB dBAG|(3FED AD BDAD|FDFA dAFD|EBBA B2EB|B2AB defg|afef dBAF|DEFD E2:|
+|:gf|eBB2 egfg|eBB2 gedB|A2FA DAFA|BAFA defg|eBB2 egfg|eBB2 defg|afef dBAF|DEFD E2:|`
     }
   ];
 
@@ -642,7 +678,7 @@ K:D
   // ABC tunes: abc.js reads the notes, endings and repeats, and fills in chords.
   ABC_TUNES.forEach(def => TUNES.push(ABC.tuneFromABC(def)));
   // Easiest first in menus.
-  const LADDER = ['kettle', 'johnryans', 'egans', 'maggie', 'britches', 'mussels', 'ballydesmond', 'denismurphy', 'washerwoman', 'quaker', 'haste', 'ocean', 'blarney', 'swallowtail', 'kesh', 'morrisons', 'harvest', 'bluehill', 'soldiers', 'stannes', 'silver', 'drowsy', 'apron'];
+  const LADDER = ['kettle', 'johnryans', 'egans', 'maggie', 'britches', 'mussels', 'ballydesmond', 'denismurphy', 'washerwoman', 'quaker', 'haste', 'ocean', 'blarney', 'swallowtail', 'kesh', 'morrisons', 'harvest', 'bluehill', 'soldiers', 'stannes', 'silver', 'mcleods', 'blacksmith', 'drowsy', 'maid', 'cooleys', 'apron'];
   TUNES.sort((a, b) => (LADDER.indexOf(a.id) + 1 || 99) - (LADDER.indexOf(b.id) + 1 || 99));
 
   const api = { TUNES, parseTab, OPEN };
