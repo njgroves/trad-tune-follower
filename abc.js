@@ -18,11 +18,27 @@
 
   const OPEN = { e: 64, B: 59, G: 55, D: 50, A: 45, E: 40 };
   const ORDER = ['e', 'B', 'G', 'D', 'A', 'E'];
+  const TUNINGS = {
+    standard: { id: 'standard', name: 'Standard (EADGBE)', open: [64, 59, 55, 50, 45, 40], labels: ['e', 'B', 'G', 'D', 'A', 'E'] },
+    dropd:    { id: 'dropd',    name: 'Drop D (DADGBE)',   open: [64, 59, 55, 50, 45, 38], labels: ['e', 'B', 'G', 'D', 'A', 'D'] },
+    dadgad:   { id: 'dadgad',   name: 'DADGAD',            open: [62, 57, 55, 50, 45, 38], labels: ['d', 'A', 'G', 'D', 'A', 'D'] }
+  };
   const LETTER = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
   const SHARPS = 'FCGDAEB', FLATS = 'BEADGCF';
   const MODE = { '': 0, maj: 0, ion: 0, m: 9, min: 9, aeo: 9, dor: 2, phr: 4, lyd: 5, mix: 7, loc: 11 };
   const MAJOR_SHARPS = { C: 0, G: 1, D: 2, A: 3, E: 4, B: 5, 'F#': 6, 'C#': 7, F: -1, Bb: -2, Eb: -3, Ab: -4, Db: -5, Gb: -6, Cb: -7 };
   const NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+
+  function parseFrac(str) {
+    if (!str) return NaN;
+    const parts = String(str).trim().split('/');
+    if (parts.length === 1) return Number(parts[0]);
+    if (parts.length === 2) {
+      const a = Number(parts[0]), b = Number(parts[1]);
+      return b ? a / b : NaN;
+    }
+    return NaN;
+  }
 
   // Key signature, e.g. "Edor" -> { F: +1 } (one sharp, like D major).
   function keySig(k) {
@@ -42,37 +58,48 @@
     const t = (M || '4/4').trim();
     if (t === 'C' || t === 'C|' || t === '4/4' || t === '2/2') return { beatsPerBar: 4, slotsPerBeat: 2, barLen: 1 };
     const [a, b] = t.split('/').map(Number);
+    if (!a || !b) return { beatsPerBar: 4, slotsPerBeat: 2, barLen: 1 };
     if (b === 8 && a % 3 === 0) return { beatsPerBar: a / 3, slotsPerBeat: 3, barLen: a / 8 };   // 6/8 jig, 9/8 slip jig, 12/8 slide
     return { beatsPerBar: a * (4 / b) | 0 || a, slotsPerBeat: 2, barLen: a / b };              // 2/4 polka, 3/4 waltz
   }
 
   // Choose where to play a note: the lowest fret that reaches it (so open
-  // strings and first position win, and higher notes slide up the e string).
-  function place(midi) {
-    while (midi < 40) midi += 12;
-    let best = null;
-    ORDER.forEach((s, si) => {
-      const fret = midi - OPEN[s];
-      if (fret >= 0 && fret <= 15 && (!best || fret < best.fret)) best = { string: s, si, fret, midi };
+  // strings and first position win, and higher notes slide up the top string).
+  function place(midi, tuningId = 'standard', prevFret = null) {
+    const tun = TUNINGS[tuningId] || TUNINGS.standard;
+    const minOpen = Math.min(...tun.open);
+    while (midi < minOpen) midi += 12;
+    let best = null, bestCost = Infinity;
+    tun.open.forEach((openMidi, si) => {
+      const fret = midi - openMidi;
+      if (fret >= 0 && fret <= 15) {
+        const jumpPenalty = prevFret !== null && fret > 4 && prevFret >= 4 ? Math.abs(fret - prevFret) * 0.15 : 0;
+        const cost = fret + jumpPenalty;
+        if (cost < bestCost) {
+          bestCost = cost;
+          best = { string: tun.labels[si], si, fret, midi };
+        }
+      }
     });
-    return best;
+    return best || { string: tun.labels[0], si: 0, fret: Math.max(0, midi - tun.open[0]), midi };
   }
 
   function parseABC(text) {
     const head = {};
     const body = [];
-    text.split('\n').forEach(line => {
+    String(text || '').replace(/\r\n?/g, '\n').split('\n').forEach(line => {
       line = line.replace(/%.*/, '');
       const h = /^([A-Za-z]):\s*(.*)$/.exec(line.trim());
       if (h && !/^\|/.test(line.trim())) head[h[1]] = h[2].trim();
       else if (line.trim()) body.push(line);
     });
     const met = meter(head.M);
-    const L = head.L ? eval(head.L) : (met.barLen < 0.75 ? 1 / 16 : 1 / 8);
-    const slotLen = met.slotsPerBeat === 3 ? 1 / 8 : 1 / 8;                // one slot = one eighth note
+    const parsedL = parseFrac(head.L);
+    const L = Number.isFinite(parsedL) && parsedL > 0 ? parsedL : (met.barLen < 0.75 ? 1 / 16 : 1 / 8);
+    const slotLen = 1 / 8;                                                // one slot = one eighth note
     const unit = L / slotLen;                                             // slots per ABC unit
     const want = met.beatsPerBar * met.slotsPerBeat;
-    const sig = keySig(head.K);
+    let sig = keySig(head.K);
 
     // Tidy away things we don't play: decorations, grace notes, rolls, slurs.
     let s = body.join(' ')
@@ -80,7 +107,7 @@
       .replace(/[~HLMOPSTuv.()]/g, m => (m === '(' ? '(' : ''))
       .replace(/\((?!\d)/g, '').replace(/\)/g, '');
 
-    const bars = [];               // { notes, chords, slots, start, end, ending }
+    const bars = [];               // { notes, chords, slots, startRepeat, endRepeat, ending }
     let cur = null, acc = {}, pendingChord = null, tuplet = 0, tupletLeft = 0, prevNote = null, broken = 0;
     const newBar = () => { cur = { notes: [], chords: [], t: 0, startRepeat: false, endRepeat: false, ending: 0 }; acc = {}; };
     newBar();
@@ -106,19 +133,26 @@
         i += m[0].length;
         continue;
       }
+      // Inline field like [K:G], [M:6/8], etc.
+      const inline = /^\[([A-Za-z]):([^\]]*)\]/.exec(rest);
+      if (inline) {
+        if (inline[1] === 'K') sig = keySig(inline[2]);
+        i += inline[0].length;
+        continue;
+      }
       // An ending written after a space, e.g. "| [2 ABc".
       m = /^\[([12])/.exec(rest);
-      if (/^\[[A-Za-z]:[^\]]*\]/.test(rest)) { i = s.indexOf(']', i) + 1; continue; }   // inline field like [K:G]
       if (m) { cur.ending = +m[1]; i += m[0].length; continue; }
       // Chord name in quotes.
       if (c === '"') {
         const j = s.indexOf('"', i + 1);
+        if (j < 0) break;
         const name = s.slice(i + 1, j);
         if (/^[A-G]/.test(name)) pendingChord = name.replace(/[()]/g, '');
         i = j + 1; continue;
       }
       // Tuplets: (3abc = three notes in the time of two.
-      m = /^\((\d)/.exec(s.slice(i));
+      m = /^\((\d)/.exec(rest);
       if (m) { tuplet = +m[1]; tupletLeft = tuplet; i += m[0].length; continue; }
       // Broken rhythm: A>B = dotted A, short B.
       if (c === '>' || c === '<') {
@@ -153,7 +187,7 @@
           // A tie to the same note just lengthens the previous one.
           if (prevNote && prevNote.tie && prevNote.midi === top) { prevNote.len += len; prevNote.tie = !!m[7]; }
           else {
-            const n = Object.assign(place(top), { slot: cur.t, len, tie: !!m[7] });
+            const n = Object.assign(place(top, 'standard', prevNote ? prevNote.fret : null), { slot: cur.t, len, tie: !!m[7] });
             cur.notes.push(n); prevNote = n;
           }
         } else { if (pendingChord) { cur.chords.push([cur.t, pendingChord]); pendingChord = null; } prevNote = null; }
@@ -165,18 +199,23 @@
     }
     endBar();
 
-    // Drop pickups: a short first bar, and short "lead-in" bars between parts
-    // (e.g. ":| d2 |"). The game starts each part on beat one.
+    // Capture pickups (short first bar or short lead-in bars between parts) and
+    // attach them to the section they lead into, so we can fold them into the
+    // trailing space of the preceding short ending bar on repeats/transitions
+    // while still starting every standalone part cleanly on beat one.
+    const pickupForBar = new Map();
     for (let k = bars.length - 1; k >= 0; k--) {
       const b = bars[k];
       const isPickup = (k === 0 && b.slots < want - 0.01 && bars.length > 1) || (k > 0 && b.slots <= want / 2 + 0.01 && !b.endRepeat && !b.ending);
       if (isPickup && bars[k + 1]) {
-        if (b.startRepeat) bars[k + 1].startRepeat = true;
+        const target = bars[k + 1];
+        if (b.startRepeat) target.startRepeat = true;
+        if (b.notes.length) pickupForBar.set(target, { slots: b.slots, notes: b.notes.map(n => Object.assign({}, n)) });
         bars.splice(k, 1);
       }
     }
-    // Short final bars (the tune ending before a pickup) get padded out.
-    bars.forEach(b => { b.slots = want; b.notes.forEach(n => delete n.tie); });
+    // Remember each bar's written length before padding short ending bars to `want`.
+    bars.forEach(b => { b.origSlots = b.slots; b.slots = want; b.notes.forEach(n => delete n.tie); });
 
     // Work out the order the bars are played in, following repeats and endings.
     // We also note "sections" (each repeated part) to make practice options.
@@ -205,6 +244,54 @@
         secStart = k + 1;
       }
     }
+
+    // Fold captured pickups into the trailing space of short ending bars right
+    // before each repeat or part transition (leaving the tune's final bar clean).
+    const leadCache = new Map();
+    for (let pos = 0; pos + 1 < order.length; pos++) {
+      const prevIdx = order[pos], nextIdx = order[pos + 1];
+      const pk = pickupForBar.get(bars[nextIdx]);
+      if (!pk) continue;
+      const prevBar = bars[prevIdx];
+      if (prevBar.origSlots + pk.slots > want + 0.01) continue;
+      const cacheKey = `${prevIdx}->${nextIdx}`;
+      let variantIdx = leadCache.get(cacheKey);
+      if (variantIdx === undefined) {
+        const offset = want - pk.slots;
+        const clonedNotes = prevBar.notes.map(n => Object.assign({}, n));
+        if (clonedNotes.length) {
+          const last = clonedNotes[clonedNotes.length - 1];
+          last.len = Math.max(0.25, offset - last.slot);
+        }
+        pk.notes.forEach(n => {
+          const pn = Object.assign({}, n, { slot: offset + n.slot });
+          delete pn.tie;
+          clonedNotes.push(pn);
+        });
+        const cloned = {
+          notes: clonedNotes,
+          chords: prevBar.chords.map(c => c.slice()),
+          slots: want,
+          origSlots: want,
+          startRepeat: false,
+          endRepeat: false,
+          ending: prevBar.ending
+        };
+        variantIdx = bars.length;
+        bars.push(cloned);
+        leadCache.set(cacheKey, variantIdx);
+      }
+      order[pos] = variantIdx;
+    }
+
+    // Extend the final note of padded short ending bars so it sustains cleanly to the barline.
+    bars.forEach(b => {
+      if (b.notes.length) {
+        const last = b.notes[b.notes.length - 1];
+        if (last.slot + last.len < want - 0.01) last.len = want - last.slot;
+      }
+    });
+
     return { bars, order, sections, meta: head, ...met };
   }
 
@@ -269,6 +356,8 @@
   // Build a full tune entry from ABC: bars, chords and practice options.
   function tuneFromABC(def) {
     const p = parseABC(def.abc);
+    const totalNotes = p.bars.reduce((a, b) => a + b.notes.length, 0);
+    if (!p.bars.length || !totalNotes) throw new Error('No playable notes found in this ABC text.');
     if (!p.bars.some(b => b.chords.length)) harmonize(p.bars, p.meta.K, p.slotsPerBeat, p.beatsPerBar);
     const names = ['A', 'B', 'C', 'D'];
     // Whole tune, with each chunk labelled by its part ("A", "A again", ...).
@@ -293,11 +382,25 @@
         practice.push({ label: `${n} part, bars ${h + 1}–${sec.length}`, play: chunks(sec.slice(h), n) });
       }
     });
-    // Label repeats in the whole-tune list.
-    return Object.assign({ beatsPerBar: p.beatsPerBar, slotsPerBeat: p.slotsPerBeat, bars: p.bars, practice, fromABC: true }, def);
+    const rType = (p.meta.R || '').toLowerCase();
+    const isHornpipe = rType.includes('hornpipe');
+    const defaultBpm = p.slotsPerBeat === 3 ? 85 : (p.beatsPerBar === 2 ? 95 : isHornpipe ? 115 : 135);
+    const fallbackMeta = [p.meta.R || 'Custom ABC', p.meta.K ? `key of ${p.meta.K}` : '', p.meta.M || '4/4'].filter(Boolean).join(' · ');
+    return Object.assign({
+      name: p.meta.T || 'Custom Tune',
+      meta: fallbackMeta,
+      bpm: defaultBpm,
+      tip: 'Imported from ABC notation.',
+      swing: isHornpipe,
+      beatsPerBar: p.beatsPerBar,
+      slotsPerBeat: p.slotsPerBeat,
+      bars: p.bars,
+      practice,
+      fromABC: true
+    }, def);
   }
 
-  const api = { parseABC, tuneFromABC, harmonize, keySig, place };
+  const api = { parseABC, tuneFromABC, harmonize, keySig, place, parseFrac, TUNINGS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TradABC = api;
 })(typeof window !== 'undefined' ? window : globalThis);

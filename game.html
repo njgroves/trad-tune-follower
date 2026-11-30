@@ -3,165 +3,456 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Kitchen Party: the tune game</title>
+<title>Kitchen Party — Trad Guitar Game</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE a game night in a Newfoundland kitchen: warm, lively, readable from where you sit with the guitar
-   IDEA the tab itself becomes a road: six strings run sideways across a rosewood board, notes slide into a brass nut
-   PICTURE the highway, full width, filling most of a laptop screen
-   COLOUR rosewood and lamp-black ground, brass hit line, one warm colour per string, cream text
-   TYPE Archivo 800 for numbers and grades + Source Sans 3
-   LAYOUT slim top bar, HUD row, highway, controls; levels screen as three cards per tune */
-:root{--bg:#160e0a;--ink:#f6ebdd;--soft:#bfae9c;--card:#241812;--line:#3d2b20;--brass:#e3b55a;--acc:#e8781a;--hit:#5cc489;--miss:#ef7a5e}
+/* VOICE a warm Newfoundland kitchen session meets a sleek modern music game
+   COLOUR deep espresso/rosewood ground, brushed antique brass, sunlit amber, warm cream text
+   TYPE Archivo 800 display + Source Sans 3 body */
+:root{
+  --bg:#120b07;--bg2:#1b110c;--card:#211610;--card-hi:#2a1c14;--line:rgba(247,237,224,.1);--line-hi:rgba(229,184,92,.38);
+  --ink:#f7ede0;--soft:#b9a490;--muted:#887362;
+  --brass:#e5b85c;--brass-hi:#f7d88b;--acc:#eb7a1c;--hit:#57c687;--miss:#ef785c;
+  --shadow:0 10px 28px rgba(0,0,0,.38);
+}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%}
-body{margin:0;background:radial-gradient(ellipse at 50% -20%,#3a2216 0,var(--bg) 60%);color:var(--ink);font:17px/1.45 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:Archivo,system-ui,sans-serif;letter-spacing:-.02em;line-height:1.05;margin:0}
-h1{font-size:26px;font-weight:800}
-h2{font-size:clamp(24px,3vw,34px);font-weight:800}
-h3{font-size:20px;font-weight:800}
-a{color:inherit;text-decoration-color:var(--acc);text-underline-offset:3px}
-.top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px max(3vw,14px);border-bottom:1px solid var(--line);flex-wrap:wrap}
-.top .r{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
-.flame{display:flex;align-items:center;gap:8px;font-weight:700}
-.flame svg{width:26px;height:30px}
-.flame b{font:800 22px Archivo,sans-serif}
-button{font:700 16px "Source Sans 3",sans-serif;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
-button:hover:not(:disabled){border-color:var(--brass)}
-button:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
-button.go{background:var(--acc);border-color:var(--acc);color:#1d120c}
+html,body{min-height:100%}
+body{
+  margin:0;color:var(--ink);
+  background:radial-gradient(ellipse 90% 50% at 50% -10%,#3d2315 0%,#1a100a 48%,var(--bg) 100%);
+  font:16px/1.45 "Source Sans 3",system-ui,sans-serif;
+  overflow-x:clip;-webkit-font-smoothing:antialiased;
+}
+h1,h2,h3{font-family:Archivo,system-ui,sans-serif;letter-spacing:-.02em;line-height:1.08;margin:0}
+h1{font-size:24px;font-weight:800}
+h2{font-size:clamp(20px,2.4vw,26px);font-weight:800}
+h3{font-size:18px;font-weight:800}
+a{color:inherit;text-decoration:none}
+
+/* Top bar */
+.top{
+  position:sticky;top:0;z-index:20;
+  display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+  padding:10px max(3vw,16px);
+  background:rgba(18,11,7,.86);backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--line);
+}
+.brand{display:flex;align-items:center;gap:10px}
+.brand-mark{
+  width:34px;height:34px;border-radius:10px;
+  background:linear-gradient(145deg,#f0b84d,#c76316);
+  display:grid;place-items:center;box-shadow:0 3px 12px rgba(235,122,28,.35);
+}
+.brand-sub{font-size:12px;color:var(--soft);font-weight:600;display:block;line-height:1.1;margin-top:1px}
+.top .r{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.streak-pill{
+  display:inline-flex;align-items:center;gap:7px;
+  padding:6px 12px;border-radius:999px;
+  background:rgba(235,122,28,.13);border:1px solid rgba(235,122,28,.3);
+  font-size:14px;font-weight:700;
+}
+.streak-pill svg{width:18px;height:21px}
+.streak-pill b{font:800 17px Archivo,sans-serif;color:var(--brass-hi)}
+.streak-pill .best{color:var(--soft);font-weight:600;font-size:13px}
+
+/* Shared controls */
+button,a.btn{
+  font:700 15px "Source Sans 3",sans-serif;min-height:40px;padding:0 16px;border-radius:10px;
+  border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  transition:border-color .14s,background .14s,transform .12s,box-shadow .14s;
+}
+button:hover:not(:disabled),a.btn:hover{border-color:var(--line-hi);background:var(--card-hi)}
+button:active:not(:disabled),a.btn:active{transform:translateY(1px)}
+button:focus-visible,a.btn:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+button.go,a.btn.go{
+  background:linear-gradient(180deg,#f08a2c,#d96914);border-color:rgba(255,212,140,.35);color:#1a0f08;
+  box-shadow:0 4px 16px rgba(235,122,28,.28);
+}
+button.go:hover:not(:disabled),a.btn.go:hover{background:linear-gradient(180deg,#f7983d,#e07119);border-color:var(--brass-hi)}
+button.pill-on{background:rgba(229,184,92,.18);border-color:var(--brass);color:var(--brass-hi)}
+button.mini{min-height:32px;padding:0 11px;font-size:13px;border-radius:8px}
 button:disabled{opacity:.45;cursor:not-allowed}
-kbd{font:700 13px ui-monospace,monospace;border:1px solid var(--soft);border-radius:4px;padding:0 5px;color:var(--soft)}
-main{padding:clamp(14px,2.5vw,28px) max(3vw,14px);max-width:1400px;margin:0 auto}
-.small{font-size:14px;color:var(--soft)}
-.warn{background:#3a1a12;border:1px solid var(--miss);border-radius:10px;padding:10px 14px;margin-bottom:14px;display:none}
+select,input[type=search]{
+  font:600 14px/1.2 "Source Sans 3",sans-serif;min-height:38px;padding:6px 12px;border-radius:10px;
+  background:var(--card);color:var(--ink);border:1px solid var(--line);
+}
+select:hover,input[type=search]:hover{border-color:var(--line-hi)}
+input[type=search]::placeholder{color:var(--muted)}
+kbd{font:700 11px ui-monospace,monospace;border:1px solid rgba(247,237,224,.22);border-radius:4px;padding:1px 5px;color:var(--soft);background:rgba(0,0,0,.22)}
+
+/* Custom tactile sliders */
+input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;width:100%;height:28px;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:999px;background:rgba(247,237,224,.14)}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:18px;height:18px;border-radius:50%;margin-top:-6px;
+  background:linear-gradient(180deg,var(--brass-hi),var(--brass));border:2px solid #24160e;
+  box-shadow:0 2px 6px rgba(0,0,0,.45);transition:transform .12s;
+}
+input[type=range]:hover::-webkit-slider-thumb{transform:scale(1.12)}
+input[type=range]::-moz-range-track{height:6px;border-radius:999px;background:rgba(247,237,224,.14)}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--brass);border:2px solid #24160e}
+
+/* Pill checkbox toggle */
+label.pill-chk{
+  display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:0 12px;border-radius:999px;
+  border:1px solid var(--line);background:var(--card);color:var(--soft);font:700 14px "Source Sans 3",sans-serif;
+  cursor:pointer;user-select:none;transition:border-color .14s,background .14s,color .14s;
+}
+label.pill-chk:hover{border-color:var(--line-hi);color:var(--ink)}
+label.pill-chk input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+label.pill-chk .dot{width:10px;height:10px;border-radius:50%;background:rgba(247,237,224,.22);transition:background .14s,box-shadow .14s}
+label.pill-chk:has(input:checked){background:rgba(229,184,92,.16);border-color:var(--brass);color:var(--brass-hi)}
+label.pill-chk:has(input:checked) .dot{background:var(--brass-hi);box-shadow:0 0 8px rgba(247,216,139,.7)}
+label.chk{display:flex;gap:9px;align-items:center;min-height:38px;font-weight:600;cursor:pointer}
+label.chk input{width:18px;height:18px;accent-color:var(--brass)}
+
+main{padding:clamp(14px,2vw,24px) max(3vw,16px) 48px;max-width:1420px;margin:0 auto}
+.small{font-size:13.5px;color:var(--soft)}
+.warn{background:rgba(239,120,92,.14);border:1px solid var(--miss);border-radius:12px;padding:10px 14px;margin-bottom:14px;display:none}
 .warn.show{display:block}
-/* levels screen */
-.tunes{display:grid;gap:22px}
-.tune h2{margin-bottom:4px}
-.levels{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin-top:12px}
-.tune.boss{padding:18px;border-radius:18px;background:linear-gradient(135deg,rgba(227,181,90,.14),transparent 60%);box-shadow:inset 0 0 0 1px rgba(227,181,90,.35)}
-.lvl{position:relative;text-align:left;padding:16px 18px;min-height:150px;border-radius:14px;background:var(--card);display:flex;flex-direction:column;gap:6px;align-items:flex-start}
-.lvl .n{font:800 22px Archivo,sans-serif}
-.lvl .d{color:var(--soft);font-weight:600;font-size:15px}
-.lvl .g{position:absolute;top:12px;right:16px;font:800 42px/1 Archivo,sans-serif;color:var(--brass)}
-.lvl .hs{margin-top:auto;font-size:15px;color:var(--soft)}
-.lvl.locked{opacity:.55}
-.lvl.locked .g{font-size:15px;color:var(--soft);font-family:"Source Sans 3",sans-serif;font-weight:700}
-/* play screen */
+
+/* ===== LEVELS MENU ===== */
+.hero{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 24px;align-items:center;
+  padding:20px 24px;border-radius:18px;margin-bottom:16px;
+  background:linear-gradient(135deg,rgba(235,122,28,.16),rgba(229,184,92,.06) 55%,rgba(33,22,16,.95));
+  border:1px solid rgba(229,184,92,.26);box-shadow:var(--shadow);
+}
+.hero-kicker{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--brass)}
+.hero h2{margin-top:3px;font-size:clamp(22px,3vw,30px)}
+.hero-meta{margin-top:4px;color:var(--soft);font-size:15px}
+.hero-prog{display:flex;align-items:center;gap:12px;margin-top:12px;max-width:440px}
+.hero-track{flex:1;height:8px;border-radius:999px;background:rgba(247,237,224,.1);overflow:hidden}
+.hero-track i{display:block;height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,var(--acc),var(--brass-hi));transition:width .3s}
+.hero-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.hero-actions button{min-height:46px;padding:0 20px;font-size:16px}
+
+.toolbar{
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 14px;
+  margin-bottom:16px;padding:10px 14px;border-radius:14px;
+  background:rgba(33,22,16,.75);border:1px solid var(--line);
+}
+.cats{display:flex;flex-wrap:wrap;gap:6px}
+.cat-tab{
+  min-height:34px;padding:0 12px;border-radius:999px;font-size:13.5px;font-weight:700;
+  border:1px solid transparent;background:transparent;color:var(--soft);
+}
+.cat-tab:hover{background:rgba(247,237,224,.06);color:var(--ink);border-color:transparent}
+.cat-tab.active{background:var(--brass);color:#1a0f08;border-color:var(--brass)}
+.cat-tab .cnt{opacity:.72;font-size:12px;margin-left:3px}
+.opts{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.opts input[type=search]{width:170px}
+.opt-grp{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--soft)}
+
+.tunes{display:grid;gap:18px}
+.section-divider{padding:14px 0 2px;border-top:1px solid var(--line);margin-top:6px}
+.section-divider h2{color:var(--brass-hi)}
+.tune{
+  padding:16px 18px;border-radius:16px;
+  background:rgba(33,22,16,.78);border:1px solid var(--line);
+}
+.tune.boss{
+  background:linear-gradient(135deg,rgba(229,184,92,.14),rgba(33,22,16,.92) 60%);
+  border-color:rgba(229,184,92,.38);
+}
+.tune-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 16px}
+.tune-title-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.badge{
+  font:800 11px Archivo,sans-serif;letter-spacing:.06em;text-transform:uppercase;
+  padding:3px 8px;border-radius:999px;background:rgba(247,237,224,.08);color:var(--soft);
+}
+.badge.boss{background:rgba(229,184,92,.2);color:var(--brass-hi)}
+.badge.set{background:rgba(87,198,135,.16);color:#8be2af}
+.badge.custom{background:rgba(89,169,207,.18);color:#8fd0ef}
+.tune-prog{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--soft)}
+.tune-bar{width:68px;height:6px;border-radius:999px;background:rgba(247,237,224,.1);overflow:hidden}
+.tune-bar i{display:block;height:100%;background:var(--hit)}
+.levels{display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:12px;margin-top:12px}
+.lvl{
+  position:relative;text-align:left;padding:14px 16px;min-height:132px;border-radius:14px;
+  background:var(--bg2);border:1px solid var(--line);
+  display:flex;flex-direction:column;gap:5px;align-items:flex-start;justify-content:flex-start;
+}
+.lvl:hover:not(:disabled){transform:translateY(-2px);border-color:var(--brass);box-shadow:0 8px 20px rgba(0,0,0,.32)}
+.lvl .n{font:800 19px Archivo,sans-serif;padding-right:42px}
+.lvl .d{color:var(--soft);font-weight:600;font-size:14px}
+.lvl .pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+.lvl .chip{font:700 12px "Source Sans 3",sans-serif;padding:2px 7px;border-radius:6px;background:rgba(247,237,224,.07);color:var(--ink)}
+.lvl .hs{margin-top:auto;padding-top:6px;font-size:13px;color:var(--muted)}
+.lvl .g{
+  position:absolute;top:12px;right:12px;width:36px;height:36px;border-radius:10px;
+  display:grid;place-items:center;font:800 22px/1 Archivo,sans-serif;
+}
+.lvl .g.grade-S{background:rgba(229,184,92,.22);color:var(--brass-hi);box-shadow:0 0 14px rgba(229,184,92,.35)}
+.lvl .g.grade-A{background:rgba(87,198,135,.2);color:var(--hit)}
+.lvl .g.grade-B{background:rgba(235,122,28,.2);color:#f5a756}
+.lvl .g.grade-C,.lvl .g.grade-D{background:rgba(239,120,92,.18);color:var(--miss)}
+.lvl .g.empty{background:transparent}
+.lvl.locked{opacity:.5}
+.lvl.locked .g{background:rgba(247,237,224,.05);color:var(--muted)}
+.empty-state{padding:36px 20px;text-align:center;color:var(--soft);background:var(--card);border-radius:16px;border:1px solid var(--line)}
+
+/* ===== PLAY STAGE ===== */
 #play{display:none}
-.hud{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:12px}
-.stat{background:var(--card);border-radius:12px;padding:8px 14px}
-.stat span{display:block;font-size:13px;color:var(--soft);font-weight:700}
-.stat b{font:800 clamp(22px,2.6vw,32px)/1.1 Archivo,sans-serif;white-space:nowrap}
-.stat.mult b{color:var(--brass)}
-.road{position:relative;height:clamp(260px,46vh,520px);border-radius:16px;overflow:hidden;background:#24140d;box-shadow:inset 0 0 0 1px var(--line)}
+.hud{display:grid;grid-template-columns:1.1fr 1.25fr .85fr .85fr 1.45fr;gap:10px;margin-bottom:10px}
+.stat{
+  background:rgba(33,22,16,.88);border:1px solid var(--line);border-radius:13px;
+  padding:8px 14px;overflow:hidden;
+}
+.stat span{display:block;font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--soft);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat b{display:block;font:800 clamp(20px,2.3vw,28px)/1.1 Archivo,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.stat.mult{border-color:rgba(229,184,92,.28)}
+.stat.mult b{color:var(--brass-hi)}
+.mult-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pips{display:grid;grid-template-columns:repeat(10,1fr);gap:3px;margin-top:5px}
+.pips i{height:5px;border-radius:999px;background:rgba(247,237,224,.12);transition:background .12s,box-shadow .12s}
+.pips i.on{background:var(--brass-hi);box-shadow:0 0 6px rgba(247,216,139,.6)}
+
+.road{
+  position:relative;height:clamp(330px,58vh,600px);border-radius:18px;overflow:hidden;
+  background:#1d110a;border:1px solid rgba(229,184,92,.24);box-shadow:var(--shadow);
+}
 .road canvas{position:absolute;inset:0;width:100%;height:100%}
-.banner{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;pointer-events:none}
-.banner b{font:800 clamp(40px,7vw,84px)/1 Archivo,sans-serif;color:var(--brass);text-shadow:0 4px 0 rgba(0,0,0,.4)}
-.prog{height:6px;background:var(--line);border-radius:3px;margin-top:10px;overflow:hidden}
-.prog i{display:block;height:100%;width:0;background:var(--brass)}
-.ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:12px}
-.mixer{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px 16px;margin-top:10px;font-size:14px;font-weight:700;color:var(--soft)}
-.mixer label{display:flex;flex-direction:column}
-.mixer input{width:100%;min-height:32px;accent-color:var(--brass)}
-.mixer select{font:600 15px "Source Sans 3",sans-serif;min-height:36px;border-radius:8px;background:var(--card);color:var(--ink);border:1px solid var(--line)}
-.meter{width:120px;height:8px;background:var(--line);border-radius:4px;overflow:hidden}
-.meter i{display:block;height:100%;width:0;background:var(--soft)}
-/* results */
-.results{display:none;position:absolute;inset:clamp(10px,3vw,28px);overflow:auto;background:rgba(36,24,18,.97);border:1px solid var(--line);border-radius:16px;padding:20px 26px;grid-template-columns:auto minmax(0,1fr);gap:8px 32px;align-items:center;align-content:center}
+.banner{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;pointer-events:none;padding:20px}
+.banner b{font:800 clamp(44px,7vw,86px)/1 Archivo,sans-serif;color:var(--brass-hi);text-shadow:0 6px 22px rgba(0,0,0,.65)}
+.banner .small{background:rgba(18,11,7,.75);padding:6px 14px;border-radius:999px;border:1px solid var(--line)}
+.prog{height:6px;background:rgba(247,237,224,.1);border-radius:999px;margin-top:10px;overflow:hidden}
+.prog i{display:block;height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,var(--acc),var(--brass-hi))}
+
+.ctl{
+  display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;
+  margin-top:10px;padding:10px 14px;border-radius:14px;
+  background:rgba(33,22,16,.84);border:1px solid var(--line);
+}
+.ctl-left,.ctl-right{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.meter{width:110px;height:8px;background:rgba(247,237,224,.12);border-radius:999px;overflow:hidden}
+.meter i{display:block;height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,var(--hit),var(--brass))}
+.heard-chip{
+  font-size:13px;font-weight:700;color:var(--brass-hi);min-width:115px;
+  padding:4px 10px;border-radius:999px;background:rgba(247,237,224,.06);text-align:center;
+}
+
+.mixer-wrap{
+  display:none;margin-top:10px;padding:14px 16px;border-radius:14px;
+  background:rgba(33,22,16,.92);border:1px solid var(--line);
+}
+.mixer-wrap.show{display:block}
+.mixer{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px 16px;font-size:13px;font-weight:700;color:var(--soft)}
+.mixer label{display:flex;flex-direction:column;gap:4px}
+
+/* Results overlay */
+.results{
+  display:none;position:absolute;inset:clamp(10px,2.5vw,24px);overflow:auto;
+  background:rgba(22,14,10,.96);backdrop-filter:blur(10px);
+  border:1px solid rgba(229,184,92,.3);border-radius:18px;padding:22px 28px;
+  grid-template-columns:auto minmax(0,1fr);gap:10px 30px;align-items:center;align-content:center;
+  box-shadow:0 20px 60px rgba(0,0,0,.65);
+}
 .results.show{display:grid}
-.results .grade{font:800 clamp(80px,12vw,140px)/.9 Archivo,sans-serif;color:var(--brass);grid-row:span 3}
-.results .row{display:flex;flex-wrap:wrap;gap:8px 24px}
-.results .row div b{font:800 24px Archivo,sans-serif;display:block}
-.results .row div span{font-size:13px;color:var(--soft);font-weight:700}
-.results .btns{display:flex;flex-wrap:wrap;gap:10px}
-.unlock{color:var(--hit);font-weight:700}
-details{margin-top:18px;background:var(--card);border-radius:12px;padding:0 18px}
-summary{cursor:pointer;min-height:48px;display:flex;align-items:center;font-weight:700}
+.results .grade{font:800 clamp(76px,11vw,130px)/.9 Archivo,sans-serif;color:var(--brass-hi);text-shadow:0 0 28px rgba(229,184,92,.35);grid-row:span 4}
+.results .row{display:flex;flex-wrap:wrap;gap:10px 22px}
+.results .row div b{font:800 22px Archivo,sans-serif;display:block}
+.results .row div span{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--soft);font-weight:700}
+.results .btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+.unlock{color:var(--hit);font-weight:700;margin:4px 0}
+.heatmap{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0 4px}
+.hm-bar{min-width:26px;height:24px;padding:0 6px;border-radius:6px;font:700 12px/24px "Source Sans 3",sans-serif;text-align:center;color:#1a0f08}
+.hm-bar.ok{background:var(--hit)}
+.hm-bar.warn{background:var(--brass)}
+.hm-bar.bad{background:var(--miss);color:#fff}
+
+/* Collapsible panels */
+details{margin-top:16px;background:rgba(33,22,16,.84);border:1px solid var(--line);border-radius:14px;padding:0 18px}
+summary{cursor:pointer;min-height:48px;display:flex;align-items:center;font-weight:700;color:var(--ink)}
 details .in{padding-bottom:16px}
-details p{max-width:72ch;margin:0 0 10px}
-.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px 24px}
+details p{max-width:74ch;margin:0 0 10px}
+.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px 24px}
 .set label{display:block;font-weight:600}
-.set input[type=range]{width:100%;min-height:44px;accent-color:var(--acc)}
-label.chk{display:flex;gap:8px;align-items:center;min-height:44px}
-label.chk input{width:20px;height:20px;accent-color:var(--acc)}
-.hud .stat{padding:6px 14px}
-@media(max-width:760px){.mixer{grid-template-columns:repeat(2,minmax(0,1fr))}.levels{grid-template-columns:minmax(0,1fr)}.hud{grid-template-columns:repeat(3,minmax(0,1fr))}.hud .stat:nth-child(n+4){display:none}.results{grid-template-columns:minmax(0,1fr)}.results .grade{grid-row:auto}}
+.set select{width:100%;margin-top:4px}
+.cal-box{margin-top:8px;padding:10px 12px;border-radius:10px;background:rgba(235,122,28,.12);border:1px solid var(--line);display:none}
+.cal-box.show{display:block}
+
+@media(max-width:860px){
+  .hero{grid-template-columns:minmax(0,1fr)}
+  .hud{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .hud .stat:nth-child(n+4){display:none}
+  .mixer{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .results{grid-template-columns:minmax(0,1fr)}
+  .results .grade{grid-row:auto}
+}
+@media(max-width:560px){
+  .levels{grid-template-columns:minmax(0,1fr)}
+  .opts input[type=search]{width:100%}
+}
 </style>
 </head>
 <body>
-<div class="top">
-  <h1>Kitchen Party</h1>
-  <div class="r">
-    <div class="flame" title="Days in a row with at least one run">
-      <svg viewBox="0 0 26 30" aria-hidden="true"><path d="M13 1c2 6 9 9 9 17a9 9 0 0 1-18 0c0-4 2-7 4-9 0 3 1 5 3 6-1-6 0-10 2-14z" fill="#e8781a"/><path d="M13 14c1 3 5 5 5 9a5 5 0 0 1-10 0c0-3 3-5 5-9z" fill="#f2b45a"/></svg>
-      <span><b id="dayStreak">0</b> day streak</span>
+<header class="top">
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+        <path d="M12 2C7 2 4 6.2 4 10.6C4 15.8 9.2 21 12 22C14.8 21 20 15.8 20 10.6C20 6.2 17 2 12 2Z" fill="#1a0f08"/>
+        <circle cx="12" cy="10.5" r="3" fill="#f7d88b"/>
+      </svg>
     </div>
-    <span class="small" id="dayBest"></span>
-    <a href="index.html" id="practiceLink">Practice mode</a>
+    <div>
+      <h1>Kitchen Party</h1>
+      <span class="brand-sub">Traditional guitar rhythm game</span>
+    </div>
   </div>
-</div>
+  <div class="r">
+    <div class="streak-pill" title="Days in a row with at least one run">
+      <svg viewBox="0 0 26 30" aria-hidden="true"><path d="M13 1c2 6 9 9 9 17a9 9 0 0 1-18 0c0-4 2-7 4-9 0 3 1 5 3 6-1-6 0-10 2-14z" fill="#eb7a1c"/><path d="M13 14c1 3 5 5 5 9a5 5 0 0 1-10 0c0-3 3-5 5-9z" fill="#f7d88b"/></svg>
+      <span><b id="dayStreak">0</b> day streak</span>
+      <span class="best" id="dayBest"></span>
+    </div>
+    <a class="btn" href="index.html" id="practiceLink">Practice mode</a>
+  </div>
+</header>
 
 <main>
   <div class="warn" id="warn"></div>
 
   <section id="menu">
-    <p class="small" style="margin:0 0 16px">Pick a level. Get a B or better to unlock the next one. Your laptop's built-in microphone listens to the guitar, so no cable is needed. <kbd>Space</kbd> starts, <kbd>Esc</kbd> comes back here.</p>
+    <div class="hero" id="hero">
+      <div>
+        <div class="hero-kicker" id="heroKicker">Up next</div>
+        <h2 id="heroTitle">The Kettle's On — Warm-up</h2>
+        <div class="hero-meta" id="heroMeta">A part, slow · 75 bpm · 2×</div>
+        <div class="hero-prog">
+          <div class="hero-track"><i id="heroProgFill"></i></div>
+          <span class="small" id="heroProgText">0 / 0 cleared</span>
+        </div>
+      </div>
+      <div class="hero-actions">
+        <button type="button" class="go" id="continueBtn">Play next <kbd>Space</kbd></button>
+        <button type="button" id="demoBtn">Watch demo</button>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <div class="cats" id="catTabs" role="tablist" aria-label="Filter by tune type"></div>
+      <div class="opts">
+        <input type="search" id="searchBox" placeholder="Search tunes…" aria-label="Search tunes">
+        <label class="pill-chk" title="Click any level card to watch an automated acoustic demo (no mic needed)"><input type="checkbox" id="demoPick"><i class="dot"></i>Demo mode</label>
+        <label class="pill-chk" title="Unlock every tune and Session Set immediately"><input type="checkbox" id="freePlay"><i class="dot"></i>Free play</label>
+        <span class="opt-grp">Rounds
+          <select id="roundsSel" aria-label="Times through each tune">
+            <option value="0" selected>Auto</option>
+            <option value="1">1×</option>
+            <option value="2">2×</option>
+            <option value="3">3×</option>
+          </select>
+        </span>
+        <span class="opt-grp">Speed
+          <select id="speedSel" aria-label="Playback speed">
+            <option value="0.5">50%</option>
+            <option value="0.75">75%</option>
+            <option value="0.9">90%</option>
+            <option value="1" selected>100%</option>
+            <option value="1.1">110%</option>
+            <option value="1.25">125%</option>
+          </select>
+        </span>
+      </div>
+    </div>
+
     <div class="tunes" id="tunes"></div>
   </section>
 
   <section id="play">
     <div class="hud">
       <div class="stat"><span>Score</span><b id="score">0</b></div>
-      <div class="stat mult"><span>Multiplier</span><b id="mult">×1</b></div>
+      <div class="stat mult">
+        <div class="mult-row"><span>Multiplier</span><b id="mult" style="margin:0">×1</b></div>
+        <div class="pips" id="multPips" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
       <div class="stat"><span>Streak</span><b id="streak">0</b></div>
       <div class="stat"><span>Accuracy</span><b id="acc">–</b></div>
-      <div class="stat"><span id="lvlTune">Level</span><b id="lvlName" style="font-size:20px">–</b></div>
+      <div class="stat"><span id="lvlTune">Level</span><b id="lvlName" style="font-size:clamp(14px,1.4vw,18px)">–</b></div>
     </div>
+
     <div class="road" id="road">
       <canvas id="cv"></canvas>
       <div class="banner" id="banner"></div>
       <div class="results" id="results" aria-live="polite"></div>
     </div>
     <div class="prog"><i id="prog"></i></div>
+
     <div class="ctl">
-      <button type="button" id="quit">Back to levels <kbd>Esc</kbd></button>
-      <button type="button" id="retry">Restart <kbd>R</kbd></button>
-      <span class="small">Mic</span><div class="meter"><i id="level"></i></div>
-      <span class="small" id="heard"></span>
+      <div class="ctl-left">
+        <button type="button" id="quit">Levels <kbd>Esc</kbd></button>
+        <button type="button" id="pauseBtn">Pause <kbd>P</kbd></button>
+        <button type="button" id="retry">Restart <kbd>R</kbd></button>
+        <button type="button" id="mixerToggle" aria-expanded="false">Mixer</button>
+      </div>
+      <div class="ctl-right">
+        <span class="small">Mic</span><div class="meter"><i id="level"></i></div>
+        <span class="heard-chip" id="heard">Ready</span>
+      </div>
     </div>
-    <div class="mixer" aria-label="Band volumes">
-      <label>Bodhrán<input type="range" min="0" max="1.2" step="0.05" data-mix="drum"></label>
-      <label>Chords<input type="range" min="0" max="1.2" step="0.05" data-mix="chords"></label>
-      <label>Fiddle<input type="range" min="0" max="1.2" step="0.05" data-mix="melody"></label>
-      <label>Crowd<input type="range" min="0" max="1.2" step="0.05" data-mix="crowd"></label>
-      <label>Click<input type="range" min="0" max="1" step="0.05" data-mix="click"></label>
-      <label>Fiddle plays
-        <select id="melodyMode">
-          <option value="hits">each note you hit</option>
-          <option value="along">along with you (headphones)</option>
-        </select></label>
+
+    <div class="mixer-wrap" id="mixerWrap">
+      <div class="mixer" aria-label="Band volumes">
+        <label>Bodhrán<input type="range" min="0" max="1.2" step="0.05" data-mix="drum"></label>
+        <label>Chords<input type="range" min="0" max="1.2" step="0.05" data-mix="chords"></label>
+        <label>Fiddle<input type="range" min="0" max="1.2" step="0.05" data-mix="melody"></label>
+        <label>Foot / Crowd<input type="range" min="0" max="1.2" step="0.05" data-mix="crowd"></label>
+        <label>Click<input type="range" min="0" max="1" step="0.05" data-mix="click"></label>
+        <label>Fiddle plays
+          <select id="melodyMode">
+            <option value="hits">each note you hit</option>
+            <option value="along">along with you (headphones)</option>
+          </select>
+        </label>
+      </div>
     </div>
   </section>
 
   <details>
-    <summary>Settings</summary>
+    <summary>Settings &amp; calibration</summary>
     <div class="in set">
-      <div><label for="sens">Pick sensitivity</label><input type="range" id="sens" min="1.2" max="3" step="0.1"><div class="small">Left catches softer picks; right ignores more background noise.</div></div>
-      <div><label for="lat">Mic delay correction: <span id="latV"></span> ms</label><input type="range" id="lat" min="0" max="300" step="10"><div class="small">If most notes show as "late" when they feel on time, raise this.</div></div>
-      <div><label class="chk"><input type="checkbox" id="oct"> Accept the right note in another octave</label></div>
+      <div>
+        <label for="sens">Pick sensitivity</label>
+        <input type="range" id="sens" min="1.2" max="3" step="0.1">
+        <div class="small">Left catches softer picks; right ignores more background noise.</div>
+      </div>
+      <div>
+        <label for="lat">Mic delay correction: <span id="latV"></span> ms</label>
+        <input type="range" id="lat" min="0" max="300" step="10">
+        <div class="small">If notes show late when they feel on time, raise this. <button type="button" class="mini" id="calBtn">Calibrate delay</button></div>
+        <div class="cal-box" id="calBox"><div id="calMsg" class="small"></div></div>
+      </div>
+      <div>
+        <label for="tuning">Guitar tuning</label>
+        <select id="tuning">
+          <option value="standard">Standard (EADGBE)</option>
+          <option value="dropd">Drop D (DADGBE)</option>
+          <option value="dadgad">DADGAD</option>
+        </select>
+        <label for="capo" style="margin-top:8px">Capo fret: <span id="capoV">0</span></label>
+        <input type="range" id="capo" min="0" max="7" step="1">
+      </div>
+      <div>
+        <label class="chk"><input type="checkbox" id="oct"> Accept the right note in another octave</label>
+        <label class="chk"><input type="checkbox" id="swing"> Hornpipe swing feel</label>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">
+          <button type="button" class="mini" id="exportBtn">Export backup</button>
+          <button type="button" class="mini" id="importBtn">Import backup</button>
+          <input type="file" id="importFile" accept=".json,application/json" style="display:none">
+        </div>
+        <div class="small" id="backupMsg" style="margin-top:4px"></div>
+      </div>
     </div>
   </details>
   <details>
     <summary>How scoring works</summary>
     <div class="in">
-      <p><b>Perfect</b> is within 70 ms of the beat and scores 100. <b>Good</b> is a little early or late and scores 50. If the note passes the line unplayed, it's a <b>Miss</b>.</p>
-      <p>Every 10 notes in a row raises the multiplier, up to ×4 at 30. A miss drops it back to ×1. Wrong notes don't cost points, but they don't count either.</p>
-      <p>The grade comes from accuracy, where a Perfect counts as 1 and a Good counts as ½: S is 95% or more, A is 85%, B is 70%, C is 50%, and D is below that.</p>
-      <p><b>The band.</b> A bodhrán, chords and bass play the whole time. The fiddle follows you: it plays each note you hit, and goes quiet when you miss. The crowd gets louder as your multiplier climbs, cheers every 10 notes in a row, and groans quietly when you miss.</p>
-      <p class="small">On laptop speakers, keep "Fiddle plays: each note you hit". The game knows which notes the fiddle just played and ignores them. "Along with you" plays the tune on the beat and cuts out after a miss. Use it only with headphones, or the mic will hear the fiddle and score it as you.</p>
+      <p><b>Perfect</b> is within 70 ms of the beat and scores 100. <b>Good</b> is a little early or late and scores 50. Open strings (<code>0</code>) appear as crisp hollow rings; high-position notes (<code>fret 5+</code>) carry a bright outer halo.</p>
+      <p>Every 10 notes in a row raises the multiplier up to <b>×4</b> at 30. Grades: <b>S</b> ≥ 95%, <b>A</b> ≥ 85%, <b>B</b> ≥ 70% (unlocks the next level), <b>C</b> ≥ 50%, <b>D</b> &lt; 50%.</p>
+      <p><b>The session band.</b> Bodhrán, chords, bass, and wooden floorboard foot-taps groove live in Web Audio through a warm room reverb. In Demo mode, a synthesized dreadnought acoustic guitar plays along so you can preview any tune or 3-tune Session Set without a mic.</p>
     </div>
   </details>
 </main>

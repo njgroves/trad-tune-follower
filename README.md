@@ -1,146 +1,80 @@
 # Trad tune follower
 
-A practice page that listens to your guitar through the microphone and follows
-along in the tab. The next note lights up orange, turns green when you play it,
-and the page tells you what it heard when you miss.
+A browser-based traditional guitar practice coach and rhythm game that listens to your acoustic guitar through the microphone (no cable required). Everything runs locally in your browser — no audio ever leaves your device.
 
 ## Using it
 
-- **Easiest:** download `trad-tune-follower.html` and double-click it. It opens in
-  Chrome or Edge, and they ask for the microphone the first time.
-- **On a phone:** the page has to be served from an `https://` address, because
-  phones only give the microphone to secure pages. GitHub Pages does this for free.
+- **Easiest (desktop):** run `python build.py` and double-click `trad-tune-follower.html` or `kitchen-party-game.html` in Chrome or Edge.
+- **On a phone:** serve over `https://` (e.g. GitHub Pages), because mobile browsers only allow microphone access on secure origins.
 
-Modes:
+### Practice mode (`index.html` / `trad-tune-follower.html`)
 
-- **Follow me** waits for you. Take it as slowly as you like.
-- **Play in time** counts you in with a metronome and moves at the tempo. You
-  get a score, your average timing, and a count of clean runs in a row. After
-  three clean runs it offers +5 bpm, the same rule as your practice plan.
-- **Hear it** plays the selected part so you know how it should sound.
-- Pick a **part** (A, B, or a 4-bar phrase) from the menu, and tick **Loop** to repeat it.
-- Tap any note in the tab to start from there.
+- **Follow me** waits for you note by note on a 12-fret (auto-shifting up to fret 15) fretboard diagram. The next note lights up orange, turns green when played, and tells you what it heard when you miss.
+- **Play in time** counts you in with either the **Backing band** (bodhrán, chords, bass), a **Metronome**, or **Silent**, scores your accuracy and timing offset, tracks consecutive clean runs, and offers `+5 bpm` after three clean runs.
+- **Hear it** plays the tune using a synthesized Karplus-Strong acoustic guitar.
+- **Start / Stop listening** toggles the microphone cleanly at any time.
+- **Tap any note** in the tab to start from there (works in Follow me, Play in time, and Hear it).
+- **Custom A–B bar loops**: click any two bar numbers to drill just that range, and tick **Loop** to repeat it.
+- **Pick directions (`↓` / `↑`) & chords**: displayed cleanly above the tab and next-note panel (toggleable in Settings).
+- **6-string Guitar Tuner**: built-in chromatic & per-string tuner that adapts to your selected tuning and capo.
+- **Alternate tunings, Capo & Swing**: switch between Standard (`EADGBE`), Drop D (`DADGBE`), and `DADGAD`, set a Capo (`0–7` frets, transposing detector and backing band), and toggle authentic hornpipe swing for *Harvest Home* and *The Boys of Bluehill*.
+- **Auto mic-delay calibration**: 6-click calibration wizard in Settings plus one-click post-run timing suggestions, synced automatically with Kitchen Party.
+- **Custom ABC import**: paste any ABC tune (e.g. from thesession.org) to add it to both Practice mode and Kitchen Party, plus **Export / Import backup** (JSON) for your progress, settings, and custom tunes.
 
-Tips: tune up first (the "What I hear" panel works as a tuner). Put the phone or
-laptop within a metre of the soundhole. If soft notes get missed, move
-**Pick sensitivity** left in Settings.
+## Kitchen Party (the game: `game.html` / `kitchen-party-game.html`)
 
-## Kitchen Party (the game)
+A Guitar Hero / Rocksmith-style sideways scrolling tab highway for real acoustic guitar.
 
-Download `kitchen-party-game.html` and double-click it, or use the link at the
-top of practice mode. Pick a level, or press **Space** to start the next one
-you haven't beaten.
+- Six colour-coded strings (`e B G D A E`, adapting to Drop D / DADGAD) run left-to-right like tab. Open strings (`0`) render as crisp hollow rings, fretted notes as solid pills, and high-position shifts (`fret 5+`) carry a bright outer halo.
+- Pluck each note as it crosses the glowing brass hit line. Hit strings physically vibrate with golden spark bursts, and streaks at `×3`/`×4` light up the highway.
+- **Watch demo** lets you preview how the highway plays and sounds (including a **"Click any level to watch demo"** toggle) without needing a microphone.
+- **Free play (unlock all)**, **Rounds (`Auto 2×–3×` / `1×` / `2×` / `3×`)**, and **Speed (`50%–125%`)** let you pick tune length and pace freely.
+- **Session Sets (Medleys)**: 4 seamless multi-tune medleys (~2.5–3.5 minutes each, played back-to-back without stopping): *Kitchen Polka Set*, *Classic Jig Set* (*Washerwoman → Kesh → Morrison's*), *Swung Hornpipe Set*, and the *Grand Reel Boss Set* (*Silver Spear → Cooley's → The Mason's Apron*).
+- **Pause / Resume (`P`)** stops the band cleanly and resumes with a 1-bar count-in.
+- **Post-run miss heatmap & Practice drill link**: shows bar-by-bar accuracy and links directly to Practice mode pre-loaded on the exact bars you missed.
+- **Scoring & grades**: **Perfect** (≤ 70 ms) = 100 pts, **Good** = 50 pts; every 10 notes in a row raises the multiplier up to `×4`. Grades: `S` ≥ 95%, `A` ≥ 85%, `B` ≥ 70% (unlocks next level), `C` ≥ 50%, `D` < 50%.
+- **27 tunes** up to real Irish session speeds, culminating in **The Mason's Apron — Final boss (195 bpm)**:
+  - **Polkas (up to 125 bpm):** The Kettle's On, John Ryan's, Egan's, Maggie in the Woods, Britches Full of Stitches, Mussels in the Corner, Ballydesmond Polka.
+  - **Slide & Jigs (up to 112–115 bpm):** Denis Murphy's Slide, The Irish Washerwoman, Merrily Kiss the Quaker, Haste to the Wedding, Out on the Ocean, The Blarney Pilgrim, The Swallowtail, The Kesh, Morrison's.
+  - **Swung Hornpipes (up to 148 bpm):** Harvest Home, The Boys of Bluehill.
+  - **Reels (up to 175–195 bpm):** Soldier's Joy, St. Anne's, The Silver Spear, Miss McLeod's, The Merry Blacksmith, Drowsy Maggie, The Maid Behind the Bar, Cooley's, and **The Mason's Apron** (with two dedicated B-part drills before the full tune).
+- Keys: **Space** starts or replays, **P** pauses/resumes, **R** restarts, **Enter** goes to the next level, **Esc** returns to levels (and releases the microphone).
 
-- The six strings are lanes, with the high e on top, just like the tab. Fret
-  numbers slide in from the right. Play each one as it crosses the brass line.
-- **Perfect** (within 70 ms) is worth 100 and **Good** is worth 50. Every 10
-  notes in a row raise the multiplier, up to ×4. A miss resets it.
-- Grades: S is 95% accuracy or more, A is 85%, B is 70%, C is 50%.
-- A B or better unlocks the next level. Each tune's Session level unlocks the next tune. There are
-  27 tunes, easiest first, and The Mason's Apron is the final boss:
-  - **Polkas:** The Kettle's On, John Ryan's, Egan's, Maggie in the Woods, Britches Full of Stitches.
-    Mussels in the Corner is always open (week 1 of the practice plan) and leads on to the Ballydesmond
-    Polka and Denis Murphy's Slide.
-  - **Jigs:** The Irish Washerwoman, Merrily Kiss the Quaker, Haste to the Wedding, Out on the Ocean,
-    The Blarney Pilgrim, The Swallowtail, the Kesh, Morrison's.
-  - **Hornpipes:** Harvest Home, The Boys of Bluehill.
-  - **Reels:** Soldier's Joy, St. Anne's, The Silver Spear, Miss McLeod's, The Merry Blacksmith,
-    Drowsy Maggie, The Maid Behind the Bar, Cooley's, then **The Mason's Apron**. The Apron has two
-    short B part drills, each played four times, before you take on the whole tune.
-- **The Kettle's On** is an original polka written for this app. It's the easiest tune in the game:
-  all first position, frets 0 to 4 on four strings.
-- One run a day keeps your daily streak going.
-- Keys: **Space** starts or plays again, **R** restarts, **Enter** goes to the next level, **Esc** goes back to levels.
+### The backing band (`band.js`)
 
-### The backing band
+All audio is synthesized live with Web Audio through a subtle wooden-room impulse reverb — zero audio files:
 
-Every run has a synthesised session band. Each track has a volume slider under the highway:
-
-- **Bodhrán:** a deep thump on each beat with lighter taps between them ("DUM-ta" for reels, "DUM-ta-ta" for jigs).
-- **Chords:** a soft accordion-like pad and bass notes that follow the chord names written above the tab.
-- **Fiddle:** plays the tune, but only when you earn it. With "each note you hit", it answers every note
-  you hit. With "along with you" (headphones only), it plays on the beat and drops out after a miss until you hit again.
-- **Crowd:** a kitchen-party murmur that gets louder as your multiplier rises, cheers every 10 notes in
-  a row, and dips when you miss.
-- **Click:** the metronome. It's off by default, because the bodhrán keeps time.
-
-**Why the laptop mic doesn't mistake the band for you.** The detector only wakes up on a sharp, bright
-"pick" sound, and the band is built to never make one:
-- The drum and bass are low, round waves.
-- The pad fades in slowly and uses dull triangle waves.
-- The crowd is a steady hiss.
-
-The fiddle is the only bright sound, so the game writes down exactly when it played each fiddle note and
-ignores anything the mic picks up within 80 ms of it. Tested with the band mixed into fake guitar audio:
-- The band alone, even loud: **0** fake hits in either tune.
-- With guitar on top at a sensible band volume: 97–99% of notes still caught.
-
-If the band is louder at the mic than your guitar, notes start getting missed, so keep it at moderate volume.
+- **Bodhrán:** tempo-scaled skin thump (tight cut-time 2-feel on fast reels, `"DUM-ta-ta"` on jigs, swung offbeats on hornpipes).
+- **Chords:** warm low-passed accordion pad and root/fifth bass following the chord changes (transposed automatically for capo).
+- **Fiddle:** violin-body formant-filtered lead with subtle bow breath and vibrato that answers each hit (or plays along on headphones).
+- **Foot / Crowd:** rhythmic wooden floorboard foot-taps on the beat that build with your multiplier, plus celebratory cheers on 10-note milestones and level clears.
+- **Acoustic Guitar (Demo & Hear it):** fractional-delay Karplus-Strong plucked-string synthesis cached per pitch.
+- **Speaker-safe mic tracking:** the band avoids sharp high-frequency pick transients, and Kitchen Party's fiddle echo filter matches pitch class and echo arrival window so speaker bleed is ignored without dropping fast 16th-note runs.
 
 ## How the code is laid out
 
 | File | What it does |
 |---|---|
-| `pitch.js` | Hearing notes. `detectPitch` is the tuner (YIN method). `bestNote` works out which note a pick added, even with other strings ringing. `NoteListener` spots each pick and turns it into a "you played X" event. |
-| `tunes.js` | The tunes as plain tab text (copied from your plan), plus `parseTab`, which reads tab into a list of notes with timings. |
-| `app.js` | The screen and the following logic: drawing the tab and fretboard, the microphone, Follow me, Play in time, Hear it, and scoring. |
-| `band.js` | The backing band: bodhrán, chord pad and bass, fiddle, crowd and metronome, all synthesised with Web Audio. |
-| `game.js` + `game.html` | The game. Levels and unlocks, the highway (a canvas redrawn every frame), scoring, grades and the daily streak. |
-| `index.html` | Layout and styles. It loads the three scripts. |
-| `abc.js` | Reads ABC notation (the text format most trad tune sites use) and turns it into the same note list as tab, with fret positions, repeats, endings and chords. |
-| `build.py` | Glues each page into a single file: `trad-tune-follower.html` and `kitchen-party-game.html`. |
-| `test/` | `node test/test.js` checks the note detection on fake guitar audio. |
+| `pitch.js` | Fast FFT-accelerated DSP: O(N log N) FFT-YIN tuner (`detectPitch`, ~0.5 ms), single packed zero-padded FFT differential harmonic matcher (`bestNote`, ~0.7 ms), and multi-event `NoteListener` with brightness-jump onset detection. |
+| `abc.js` | Safe ABC notation parser (no `eval`), repeat/ending & pickup-note folding, inline `[K:...]` key changes, auto-harmonizer, and alternate-tuning fret placement (`Standard`, `Drop D`, `DADGAD`). |
+| `tunes.js` | Built-in tab and ABC tunes, hornpipe swing helper, flatpicking direction generator, shared settings sync, custom ABC storage, and JSON backup/restore. |
+| `band.js` | Web Audio session band, Karplus-Strong acoustic guitar synth, formant fiddle, wooden room reverb, and floorboard foot-taps. |
+| `app.js` + `index.html` | Practice mode UI, 12-fret fretboard, tab with chords/pick arrows, A–B bar loops, 6-string tuner, latency calibration, and ABC importer. |
+| `game.js` + `game.html` | Kitchen Party rhythm highway, vibrating strings & spark particles, Watch Demo mode, Pause/Resume, Free Play, speed control, miss heatmaps, and Practice deep-links. |
+| `build.py` | Bundles each page into standalone UTF-8 single-file HTML (`trad-tune-follower.html` and `kitchen-party-game.html`). |
+| `test/` | `node test/test.js` runs unit tests, 37 single-note checks, all 27 tunes × 3 tempos (81 runs) via Karplus-Strong synthetic guitar (`test/synth.js`), and wrong-note rejection tests. |
 
-### How hearing a note works, in plain terms
+## Verification
 
-1. **Spot the pick.** Every 16 ms the app looks at the last third of a second
-   of sound. It splits that into 5 ms blocks and measures how jagged each
-   block is. A pick hitting a string makes a sudden jagged burst. When a block
-   is much more jagged than the blocks just before it, that's a new note.
-2. **Find what's new.** Open strings keep ringing, which confuses an ordinary
-   tuner. So the app measures the sound for 64 ms just before the pick and
-   64 ms just after it, and looks at what got louder.
-3. **Match a fingerprint.** A string playing A (220 Hz) also sounds 440, 660,
-   880 Hz and so on. These are its harmonics. For every note on the guitar, the
-   app adds up how much its first six harmonics grew. The best total wins.
-4. **Octave check.** A note's harmonics include those of the note an octave
-   higher, so "an octave too high" is the classic mistake. If the winner is F,
-   the app checks F/2, F/3 and F/4 for sound at their extra harmonics, and
-   picks the lower note if it finds some.
-5. **Judge it.** It counts as right if the expected note won, won an octave
-   off, or came a close second (80% of the winner). In Follow me, if you play
-   the note *after* the expected one, the app marks the skipped note red and
-   carries on, so it can't get stuck out of step with you.
+Run the automated test suite and rebuild the single-file bundles:
 
-## Adding a tune
+```bash
+node test/test.js
+python build.py
+```
 
-**From ABC (easiest):** add an entry to `ABC_TUNES` in `tunes.js` with an `id` and the ABC text
-(from thesession.org, say), then add the id to `LADDER`. `abc.js` turns the ABC into notes on the
-guitar (lowest fret, an octave down like guitar tab), works out the repeats and endings, and builds
-the practice parts. If the ABC has no chords, it picks simple ones (I, IV, V and friends) for the band.
-
-**From tab:** add an entry to `TUNES` in `tunes.js`. Paste the tab (6 lines per system, 3
-characters per eighth note), set the time signature with `beatsPerBar` and
-`slotsPerBeat`, and list the play order as `[label, firstBar, lastBar]` chunks.
-Bars are counted from 0. Then run `python3 build.py` to rebuild the single file.
-
-## Test results (fake guitar audio)
-
-- Every note from low E to the 12th fret on the high e is identified.
-- Both tunes played in full at 60, 90 and 120 bpm, with strings left ringing:
-  every pick heard exactly once, 887 of 888 judged right.
-- The six batch-1 tunes (John Ryan's, Egan's, Maggie in the Woods, Britches, Ballydesmond,
-  Denis Murphy's) at 60, 90 and 120 bpm: every pick heard once, 98–100% judged right
-  (John Ryan's at 60 bpm was 143 of 146).
-- The six batch-2 jigs at 60, 90 and 120 bpm: every pick heard once, 98–100% judged right
-  (Merrily Kiss the Quaker at 120 bpm was 231 of 236; the slips are low open strings mistaken
-  for one of their overtones).
-- Batch 3 (Morrison's, Harvest Home, Boys of Bluehill, Soldier's Joy, St. Anne's) and batch 4
-  (Miss McLeod's, Merry Blacksmith, Maid Behind the Bar, Cooley's): every pick heard once, 98–100%
-  judged right at every tempo.
-- 16 of 17 deliberate wrong notes (1 or 2 frets off) caught.
-- End to end in Chrome with the fake guitar audio fed in as the microphone: Mussels in the Corner 116/116
-  notes followed; Kesh Jig 179/180, with one note the app skipped and then carried on.
-
-Real guitars, rooms and microphones differ from the fake audio, so expect to
-adjust Pick sensitivity and Mic delay in Settings.
+Latest test results (synthetic Karplus-Strong guitar audio):
+- Unit tests (zero-growth matching, multi-event batching, `needPitch: false`, ABC safety/key changes/pickups, hornpipe swing, DADGAD remapping, pick directions, backup export/import): **all passed**.
+- Single notes (`E2` to `E5`, 12 frets): **37/37** detected correctly in >95% of slices.
+- Full tune runs across all 27 tunes at 60, 90, and 120 bpm (81 runs total, including preserved repeat pickups): **81/81 passed** (every pick detected once, 98–100% judged right; *The Mason's Apron* also verified at 190–210 bpm with 231/232 judged right).
+- Wrong-note rejection: **16/16** caught, **0** false alarms.

@@ -31,22 +31,115 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 1. YIN pitch detection (de Cheveigné and Kawahara, 2002), in plain terms:
-  // A plucked string repeats the same wave shape over and over. If we slide a
-  // copy of the sound along itself, it lines up best when shifted by exactly
-  // one repeat (one "period"). So we try every shift (the "lag") and measure
-  // how different the sound is from its shifted copy. The first lag where the
-  // difference drops close to zero is the period, and frequency = 1 / period.
+  // Fast radix-2 Cooley-Tukey FFT with cached bit-reversal and twiddle tables.
+  // Used by both YIN pitch detection (O(N log N) cross-correlation) and
+  // bestNote() (single packed complex FFT for pre/post spectra).
+  const fftPlans = {};
+  function getFFTPlan(M) {
+    if (fftPlans[M]) return fftPlans[M];
+    const bits = Math.round(Math.log2(M));
+    const rev = new Uint32Array(M);
+    for (let i = 0; i < M; i++) {
+      let x = i, r = 0;
+      for (let b = 0; b < bits; b++) { r = (r << 1) | (x & 1); x >>= 1; }
+      rev[i] = r;
+    }
+    const cos = new Float64Array(M >> 1), sin = new Float64Array(M >> 1);
+    for (let i = 0; i < (M >> 1); i++) {
+      const ang = -2 * Math.PI * i / M;
+      cos[i] = Math.cos(ang);
+      sin[i] = Math.sin(ang);
+    }
+    const plan = {
+      M, rev, cos, sin,
+      re: new Float64Array(M),
+      im: new Float64Array(M),
+      re2: new Float64Array(M),
+      im2: new Float64Array(M),
+      magPre: new Float64Array((M >> 1) + 2),
+      magPost: new Float64Array((M >> 1) + 2)
+    };
+    fftPlans[M] = plan;
+    return plan;
+  }
+
+  function fft(re, im, plan, inverse = false) {
+    const { M, rev, cos, sin } = plan;
+    for (let i = 0; i < M; i++) {
+      const j = rev[i];
+      if (i < j) {
+        let t = re[i]; re[i] = re[j]; re[j] = t;
+        t = im[i]; im[i] = im[j]; im[j] = t;
+      }
+    }
+    const sign = inverse ? -1 : 1;
+    for (let len = 2; len <= M; len <<= 1) {
+      const half = len >> 1;
+      const step = M / len;
+      for (let i = 0; i < M; i += len) {
+        for (let j = 0, tw = 0; j < half; j++, tw += step) {
+          const wr = cos[tw], wi = sign * sin[tw];
+          const k = i + j, l = k + half;
+          const tr = wr * re[l] - wi * im[l];
+          const ti = wr * im[l] + wi * re[l];
+          re[l] = re[k] - tr;
+          im[l] = im[k] - ti;
+          re[k] += tr;
+          im[k] += ti;
+        }
+      }
+    }
+    if (inverse) {
+      const inv = 1 / M;
+      for (let i = 0; i < M; i++) { re[i] *= inv; im[i] *= inv; }
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 1. YIN pitch detection (de Cheveigné and Kawahara, 2002), accelerated via
+  // FFT cross-correlation + prefix sums (exact equivalent of the direct sum,
+  // ~10x faster on typical 2048-sample tuner windows).
   function detectPitch(buf, sampleRate, minFreq = 70, maxFreq = 1100, threshold = 0.15) {
     const maxLag = Math.min(Math.floor(sampleRate / minFreq), Math.floor(buf.length / 2));
     const minLag = Math.max(2, Math.floor(sampleRate / maxFreq));
     const W = buf.length - maxLag - 1;        // how many samples we compare
+    if (W < 2 || maxLag <= minLag) return null;
+
+    // Step 1: exact squared difference d[lag] = E0 + E(lag) - 2 * corr(lag).
+    let M = 1;
+    while (M < buf.length + W) M <<= 1;
+    const plan = getFFTPlan(M);
+    const { re, im, re2, im2 } = plan;
+    re.fill(0); im.fill(0);
+    // Pack a = buf[0..W-1] in re and b = buf[0..buf.length-1] in im.
+    const prefix = new Float64Array(buf.length + 1);
+    for (let i = 0; i < buf.length; i++) {
+      const v = buf[i];
+      if (i < W) re[i] = v;
+      im[i] = v;
+      prefix[i + 1] = prefix[i] + v * v;
+    }
+    fft(re, im, plan, false);
+    // Unpack A[k] and B[k], store conj(A[k]) * B[k] into (re2, im2).
+    const half = M >> 1;
+    for (let k = 0; k <= half; k++) {
+      const mk = k === 0 ? 0 : M - k;
+      const r1 = re[k], i1 = im[k], r2 = re[mk], i2 = im[mk];
+      const ar = 0.5 * (r1 + r2), ai = 0.5 * (i1 - i2);
+      const br = 0.5 * (i1 + i2), bi = 0.5 * (r2 - r1);
+      // conj(A) * B = (ar - i*ai)(br + i*bi)
+      const cr = ar * br + ai * bi;
+      const ci = ar * bi - ai * br;
+      re2[k] = cr; im2[k] = ci;
+      if (k > 0 && k < half) { re2[mk] = cr; im2[mk] = -ci; }
+    }
+    fft(re2, im2, plan, true);
+
     const d = new Float32Array(maxLag + 2);
-    // Step 1: difference between the sound and itself shifted by each lag.
+    const e0 = prefix[W];
     for (let lag = 1; lag <= maxLag + 1; lag++) {
-      let s = 0;
-      for (let i = 0; i < W; i++) { const x = buf[i] - buf[i + lag]; s += x * x; }
-      d[lag] = s;
+      const eLag = prefix[lag + W] - prefix[lag];
+      d[lag] = Math.max(0, e0 + eLag - 2 * re2[lag]);
     }
     // Step 2: divide by the running average, giving a 0-to-1 score where low
     // means "lines up well". This stops tiny lags from looking falsely good.
@@ -80,11 +173,11 @@
   // ---------------------------------------------------------------------------
   // 2. "What's new?" check.
   // A note isn't one frequency: a string at 110 Hz also sounds 220, 330,
-  // 440 Hz and so on (its harmonics). magnitude() measures how much of one
-  // exact frequency is in a stretch of sound (the Goertzel algorithm, a cheap
-  // way to compute one bar of a spectrum). We measure each candidate note's
-  // first 6 harmonics before and after the pick. A note scores by how much
-  // its harmonics GREW, so strings that were already ringing score nothing.
+  // 440 Hz and so on (its harmonics). We compute the zero-padded Hann-windowed
+  // spectrum before and after the pick in a single packed complex FFT, then
+  // sample each candidate note's first 6 harmonics via quadratic interpolation.
+  // A note scores by how much its harmonics GREW, so strings that were already
+  // ringing score almost nothing.
   const hannCache = {};
   function hann(N) {
     if (!hannCache[N]) {
@@ -94,35 +187,72 @@
     }
     return hannCache[N];
   }
-  function magnitude(buf, start, N, freq, sampleRate) {
-    const w = hann(N), k = 2 * Math.cos(2 * Math.PI * freq / sampleRate);
-    let s1 = 0, s2 = 0;
-    for (let i = 0; i < N; i++) { const s0 = buf[start + i] * w[i] + k * s1 - s2; s2 = s1; s1 = s0; }
-    return Math.sqrt(Math.max(0, s1 * s1 + s2 * s2 - k * s1 * s2)) / N;
-  }
   // Works out which note best explains the sound that a pick added.
   // For each frequency we measure how much it GREW from before the pick to
   // after it, plus a smaller share ("presence") of how loud it is afterwards.
   // Presence matters when you pick the same note twice, since then little is
-  // new except brightness. Returns { midi, scores } where scores[m] says how
-  // well note m fits.
+  // new except brightness. Returns { midi, scores, grew } where scores[m] says
+  // how well note m fits.
   function bestNote(buf, preStart, postStart, N, sampleRate, opts = {}) {
     const lo = opts.lo ?? 40, hi = opts.hi ?? 88, presence = opts.presence ?? 0.6;
-    const subRatio = opts.subRatio ?? 0.35;
+    const subRatio = opts.subRatio ?? 0.25;
+    const w = hann(N);
+
+    // Zero-pad to >= 4*N (16384 for N=3072 -> ~2.9 Hz bin spacing at 48 kHz)
+    // so quadratic interpolation matches exact Goertzel magnitude closely.
+    let M = 1;
+    while (M < N * 4) M <<= 1;
+    const plan = getFFTPlan(M);
+    const { re, im, magPre, magPost } = plan;
+    re.fill(0); im.fill(0);
+    for (let i = 0; i < N; i++) {
+      const wi = w[i];
+      re[i] = buf[preStart + i] * wi;
+      im[i] = buf[postStart + i] * wi;
+    }
+    fft(re, im, plan, false);
+
+    // Unpack magnitudes for pre (real) and post (imag) up to the highest needed bin.
+    const maxFreq = Math.min(sampleRate / 2.2, midiToFreq(hi) * 6.2);
+    const kMax = Math.min(M >> 1, Math.ceil(maxFreq * M / sampleRate) + 2);
+    const scale = 0.5 / N;
+    for (let k = 0; k <= kMax; k++) {
+      const mk = k === 0 ? 0 : M - k;
+      const r1 = re[k], i1 = im[k], r2 = re[mk], i2 = im[mk];
+      const xr = r1 + r2, xi = i1 - i2;
+      const yr = i1 + i2, yi = r2 - r1;
+      magPre[k] = Math.sqrt(xr * xr + xi * xi) * scale;
+      magPost[k] = Math.sqrt(yr * yr + yi * yi) * scale;
+    }
+    const binScale = M / sampleRate;
+    const sampleMag = (arr, fc) => {
+      const bin = fc * binScale;
+      const k = Math.round(bin);
+      if (k <= 0) return arr[0];
+      if (k >= kMax) return arr[kMax];
+      const t = bin - k;
+      const y0 = arr[k - 1], y1 = arr[k], y2 = arr[k + 1];
+      const v = y1 + 0.5 * t * (y2 - y0) + 0.5 * t * t * (y2 - 2 * y1 + y0);
+      return v > 0 ? v : 0;
+    };
+
     const memo = new Map(), memoG = new Map();
     // Measure one frequency, checking a quarter-semitone either side too, so
     // a slightly out-of-tune guitar still scores.
+    const DETUNE = [Math.pow(2, -0.25 / 12), 1, Math.pow(2, 0.25 / 12)];
     const measure = f => {
       const key = Math.round(f * 4);
       if (memo.has(key)) return memo.get(key);
       let best = 0, bestG = 0;
-      for (const c of [-0.25, 0, 0.25]) {
-        const fc = f * Math.pow(2, c / 12);
+      for (let di = 0; di < 3; di++) {
+        const fc = f * DETUNE[di];
         if (fc > sampleRate / 2.2) continue;
-        const after = magnitude(buf, postStart, N, fc, sampleRate);
-        const before = magnitude(buf, preStart, N, fc, sampleRate);
-        best = Math.max(best, Math.max(0, after - before) + presence * after);
-        bestG = Math.max(bestG, after - before);
+        const after = sampleMag(magPost, fc);
+        const before = sampleMag(magPre, fc);
+        const diff = after - before;
+        const val = (diff > 0 ? diff : 0) + presence * after;
+        if (val > best) best = val;
+        if (diff > bestG) bestG = diff;
       }
       memo.set(key, best);
       memoG.set(key, bestG);
@@ -173,12 +303,14 @@
       this.onsetRatio = opts.onsetRatio ?? 1.6; // edge jump that means "new pick"
       this.win = opts.win ?? 3072;           // samples compared before and after
       this.minBrightness = opts.minBrightness ?? 0.1; // see "bright" below
+      this.needPitch = opts.needPitch ?? true; // set false when tuner display isn't shown
       this.block = 256;
       this.noteOpts = opts.noteOpts || {};
       this.reset();
     }
     reset() {
-      this.hist = [];            // recent block energies
+      this.hist = [];            // recent block edge energies
+      this.bHist = [];           // recent block brightness values (e / en)
       this.lastAbs = null;       // absolute sample index of the last buffer end
       this.lastOnsetAbs = -1e9;
       this.pending = [];         // picks waiting for enough sound to analyse
@@ -187,11 +319,14 @@
       const endAbs = Math.round(time * sampleRate);   // sample number at buf's end
       const toIdx = abs => buf.length - (endAbs - abs);
       const level = rms(buf, buf.length - 2048, buf.length);
-      let event = null;
+      const events = [];
 
       // (a) Onset detection on any new blocks since last time.
       const B = this.block;
       let from = this.lastAbs === null ? endAbs - 2048 : this.lastAbs;
+      // Guard against huge jumps (e.g. backgrounded tab) or clock resets.
+      if (from > endAbs) { this.reset(); from = endAbs - 2048; }
+      from = Math.max(from, endAbs - buf.length + 1);
       from = Math.ceil(from / B) * B;
       for (let b = from; b + B <= endAbs; b += B) {
         const i0 = toIdx(b);
@@ -199,15 +334,22 @@
         let e = 0, en = 0;
         for (let i = i0; i < i0 + B; i++) { const dx = buf[i] - buf[i - 1]; e += dx * dx; en += buf[i] * buf[i]; }
         e = Math.sqrt(e / B); en = Math.sqrt(en / B);
-        const prev = this.hist.slice(-10, -2);              // ~10–50 ms earlier
+        const prev = this.hist.slice(-10, -2);             // ~10–50 ms earlier
         const base = prev.length ? prev.reduce((a, x) => a + x, 0) / prev.length : 0;
-        this.hist.push(e);
-        if (this.hist.length > 40) this.hist.shift();
+        const prevB = this.bHist.slice(-6, -2);
+        const baseB = prevB.length ? prevB.reduce((a, x) => a + x, 0) / prevB.length : 0;
         // A pick is BRIGHT: lots of fast wiggle (edge energy) for its loudness.
         // Drums, bass and soft pads are mostly slow, low waves, so this check
         // stops a backing band from looking like a pick.
         const bright = en > 0 ? e / en : 0;
-        const isOnset = en > this.gate && e > this.onsetRatio * base + 1e-4 && bright > this.minBrightness &&
+        this.hist.push(e);
+        this.bHist.push(bright);
+        if (this.hist.length > 40) { this.hist.shift(); this.bHist.shift(); }
+        // Trigger on a sharp edge-energy jump, OR on rapid notes where a recent
+        // loud tail blunts the raw jump slightly while spectral brightness spikes.
+        const sharpJump = e > this.onsetRatio * base + 1e-4;
+        const brightJump = e > this.onsetRatio * 0.8 * base + 1e-4 && baseB > 0 && bright > 1.45 * baseB;
+        const isOnset = en > this.gate && (sharpJump || brightJump) && bright > this.minBrightness &&
                         b - this.lastOnsetAbs > 0.07 * sampleRate;
         if (isOnset) { this.lastOnsetAbs = b; this.pending.push(b); }
       }
@@ -221,19 +363,19 @@
         if (pre < 0) continue;                            // buffer too short; skip
         const { midi, scores, grew } = bestNote(buf, pre, post, this.win, sampleRate, this.noteOpts);
         if (scores[midi] < 1e-4) continue;                 // nothing really new: a knock, not a note
-        event = { midi, name: noteName(midi), time: on / sampleRate, scores, grew };
+        events.push({ midi, name: noteName(midi), time: on / sampleRate, scores, grew });
       }
 
-      // (c) Tuner reading for the display.
+      // (c) Tuner reading for the display (skipped when needPitch is false).
       let pitch = null;
-      if (level > this.gate) {
+      if (this.needPitch && level > this.gate) {
         const p = detectPitch(buf.subarray(buf.length - 2048), sampleRate);
         if (p) {
           const mf = freqToMidi(p.freq), midi = Math.round(mf);
           pitch = { freq: p.freq, midi, cents: Math.round((mf - midi) * 100), name: noteName(midi) };
         }
       }
-      return { level, pitch, event };
+      return { level, pitch, event: events.length ? events[events.length - 1] : null, events };
     }
   }
 
@@ -245,8 +387,8 @@
   function matches(event, expected, forgiveOctave = true, ratio = 0.8) {
     if (event.midi === expected) return true;
     if (forgiveOctave && Math.abs(event.midi - expected) === 12) return true;  // one octave off, either way
-    return (event.grew[expected] || 0) >= ratio * event.grew[event.midi] ||
-           (event.scores[expected] || 0) >= ratio * event.scores[event.midi];
+    return (event.grew[event.midi] > 0 && (event.grew[expected] || 0) >= ratio * event.grew[event.midi]) ||
+           (event.scores[event.midi] > 0 && (event.scores[expected] || 0) >= ratio * event.scores[event.midi]);
   }
 
   const api = { detectPitch, bestNote, matches, NoteListener, rms, freqToMidi, midiToFreq, noteName };

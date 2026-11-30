@@ -4,60 +4,192 @@
 // tick() hands the latest sound to the NoteListener (pitch.js) -> whenever it
 // reports a new note, onNote() checks it against the tab and moves along.
 {
-  const P = window.TradPitch, T = window.TradTunes;
+  const P = window.TradPitch, T = window.TradTunes, B = window.TradBand;
   const $ = id => document.getElementById(id);
-  const STRING_NAME = { e: 'high e string', B: 'B string', G: 'G string', D: 'D string', A: 'A string', E: 'low E string' };
 
-  // ---- Settings, remembered in this browser ----
+  // ---- Settings, remembered in this browser (hardware settings synced with Kitchen Party) ----
   const KEY = 'trad-follower-v1';
-  const S = { tune: 0, part: 0, mode: 'follow', bpm: {}, loop: false, sens: 1.6, lat: 60, oct: true, click: true, streak: {} };
-  try { Object.assign(S, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+  const shared = T.loadShared();
+  const S = {
+    tuneId: null, tune: 0, part: 0, mode: 'follow', bpm: {}, loop: false,
+    accomp: 'band', picks: true, streak: {},
+    sens: shared.sens, lat: shared.lat, oct: shared.oct,
+    tuning: shared.tuning, capo: shared.capo, swing: shared.swing
+  };
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY)) || {};
+    if (saved.click === false && saved.accomp === undefined) saved.accomp = 'off';
+    else if (saved.click === true && saved.accomp === undefined) saved.accomp = 'click';
+    Object.assign(S, saved);
+    // Shared settings always win for cross-page hardware options.
+    Object.assign(S, T.loadShared());
+  } catch (e) {}
+  const save = () => {
+    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+    T.saveShared({ sens: S.sens, lat: S.lat, oct: S.oct, tuning: S.tuning, capo: S.capo, swing: S.swing });
+  };
+
+  function currentTuning() { return T.TUNINGS[S.tuning] || T.TUNINGS.standard; }
+  function stringLabel(si) {
+    const t = currentTuning();
+    const names = {
+      standard: ['high e string', 'B string', 'G string', 'D string', 'A string', 'low E string'],
+      dropd:    ['high e string', 'B string', 'G string', 'D string', 'A string', 'low D string'],
+      dadgad:   ['high d string', 'A string', 'G string', 'D string', 'A string', 'low D string']
+    };
+    return (names[t.id] || names.standard)[si] || `string ${si + 1}`;
+  }
 
   // ---- Current tune, laid out as one long list of notes ----
-  let tune, bars = [], notes = [], totalSlots = 0;
-  let cur = 0;            // index of the note we're waiting for
-  let run = null;         // what's happening now: null, or {kind:'follow'|'tempo'|'listen', ...}
+  let tune, allBars = [], bars = [], notes = [], totalSlots = 0;
+  let barRange = null;     // optional [startBarNum, endBarNum] (1-based) for custom A-B looping
+  let pendingRangeA = null;
+  let cur = 0;             // index of the note we're waiting for
+  let run = null;          // null, or {kind:'follow'|'tempo'|'listen', ...}
+  let cal = null;          // active latency calibration session, if any
   let wrongCount = 0;
 
   const bpm = () => S.bpm[tune.id] || tune.bpm;
   const slotDur = () => 60 / bpm() / tune.slotsPerBeat;   // seconds per eighth-note slot
+  const useSwing = () => !!(S.swing && tune.swing);
+  const swung = (barBase, slot) => barBase + T.swingSlot(slot, tune.slotsPerBeat, useSwing());
+
+  function resolveTuneIndex() {
+    if (S.tuneId) {
+      const idx = T.TUNES.findIndex(t => t.id === S.tuneId);
+      if (idx >= 0) { S.tune = idx; return; }
+    }
+    if (!T.TUNES[S.tune]) S.tune = 0;
+    S.tuneId = T.TUNES[S.tune].id;
+  }
 
   function build() {
+    resolveTuneIndex();
     tune = T.TUNES[S.tune] || T.TUNES[0];
+    if (!tune.practice[S.part]) S.part = 0;
     const opt = tune.practice[S.part] || tune.practice[0];
-    bars = []; notes = []; totalSlots = 0;
+
+    allBars = [];
+    let prevFret = null;
     opt.play.forEach(([label, a, b]) => {
       for (let i = a; i <= b; i++) {
         const src = tune.bars[i];
-        const bar = { label: i === a ? label : '', num: bars.length + 1, slots: src.slots, notes: [] };
-        src.notes.forEach(n => {
-          const inst = Object.assign({}, n, { k: notes.length, at: totalSlots + n.slot, state: '' });
-          notes.push(inst); bar.notes.push(inst);
+        const dirs = T.pickDirections(src, tune.slotsPerBeat);
+        const mappedNotes = src.notes.map((n, ni) => {
+          const r = T.remapNote(n, S.tuning, prevFret);
+          prevFret = r.fret;
+          return Object.assign({}, r, { pick: dirs[ni] || '↓', soundingMidi: r.midi + (S.capo || 0) });
         });
-        totalSlots += src.slots;
-        bars.push(bar);
+        allBars.push({
+          label: i === a ? label : '',
+          num: allBars.length + 1,
+          slots: src.slots,
+          chords: (src.chords || []).map(c => c.slice()),
+          notes: mappedNotes
+        });
       }
     });
+
+    // Clamp active A-B bar range if it's out of bounds.
+    if (barRange) {
+      const lo = Math.max(1, Math.min(allBars.length, barRange[0]));
+      const hi = Math.max(lo, Math.min(allBars.length, barRange[1]));
+      barRange = [lo, hi];
+    }
+
+    const activeSlice = barRange ? allBars.slice(barRange[0] - 1, barRange[1]) : allBars;
+    bars = activeSlice;
+    notes = [];
+    totalSlots = 0;
+    bars.forEach((bar, bi) => {
+      bar.activeIdx = bi;
+      bar.startSlot = totalSlots;
+      bar.notes.forEach(n => {
+        const inst = Object.assign({}, n, {
+          k: notes.length,
+          barIdx: bi,
+          at: swung(totalSlots, n.slot),
+          rawAt: totalSlots + n.slot,
+          state: ''
+        });
+        notes.push(inst);
+      });
+      bar.instNotes = notes.slice(notes.length - bar.notes.length);
+      totalSlots += bar.slots;
+    });
+
     cur = 0; wrongCount = 0;
-    // Only listen for notes up to an octave above this tune's highest note.
-    listener.noteOpts = { hi: Math.max(...notes.map(n => n.midi)) + 12 };
-    $('meta').textContent = tune.meta;
+    // Only listen for notes up to an octave above this tune's highest sounding note.
+    const maxMidi = notes.length ? Math.max(...notes.map(n => n.soundingMidi)) : 76;
+    const minMidi = notes.length ? Math.min(...notes.map(n => n.soundingMidi)) : 40;
+    listener.noteOpts = { lo: Math.max(36, minMidi - 2), hi: Math.min(96, maxMidi + 12) };
+    const extraMeta = [
+      S.tuning !== 'standard' ? currentTuning().name : '',
+      S.capo ? `Capo ${S.capo}` : '',
+      useSwing() ? 'Swing' : ''
+    ].filter(Boolean).join(' · ');
+    $('meta').textContent = extraMeta ? `${tune.meta} · ${extraMeta}` : tune.meta;
     $('tip').textContent = tune.tip;
     $('bpm').value = bpm();
-    renderTab(); showNow(); hideResult();
+    renderSetupChips();
+    updateRangeBar();
+    renderTab();
+    renderTunerGrid();
+    showNow();
+    hideResult();
   }
 
-  // ---- Drawing the tab: each bar is a box with 6 lines and note "pills" ----
+  function renderSetupChips() {
+    const chips = [
+      currentTuning().name,
+      S.capo ? `Capo ${S.capo}` : 'No capo',
+      `Delay ${S.lat} ms`,
+      useSwing() ? 'Hornpipe swing ON' : ''
+    ].filter(Boolean);
+    $('setupChips').innerHTML = chips.map(c => `<button type="button" class="setup-chip">${c}</button>`).join('');
+  }
+
+  function updateRangeBar() {
+    if (barRange) {
+      $('rangeText').textContent = `Practising bars ${barRange[0]}–${barRange[1]} of ${allBars.length}`;
+      $('rangeBar').classList.add('show');
+    } else if (pendingRangeA !== null) {
+      $('rangeText').textContent = `Bar ${pendingRangeA} selected — click an ending bar number to set an A–B loop`;
+      $('rangeBar').classList.add('show');
+    } else {
+      $('rangeBar').classList.remove('show');
+    }
+  }
+
+  // ---- Drawing the tab: each bar is a box with 6 lines, chord names, and note pills ----
   function renderTab() {
-    $('tab').innerHTML = bars.map((b, i) =>
-      `<div class="bar${i % 4 === 0 ? ' first' : ''}">` +
-      (b.label ? `<span class="lab">${b.label}</span>` : '') +
-      `<div class="lines">${[0, 1, 2, 3, 4, 5].map(s => `<i style="top:${s * 20}%"></i>`).join('')}` +
-      b.notes.map(n => `<button type="button" class="nt" id="n${n.k}" data-k="${n.k}" style="left:calc(14px + ${n.slot / b.slots} * (100% - 28px));top:${n.si * 20}%" aria-label="${STRING_NAME[n.string]} fret ${n.fret}">${n.fret}</button>`).join('') +
-      `</div><span class="num">${b.num}</span></div>`).join('');
+    $('tab').classList.toggle('hide-picks', !S.picks);
+    // Map active notes back by 1-based bar number for easy rendering of the whole part with muted out-of-range bars.
+    const activeByNum = new Map(bars.map(b => [b.num, b]));
+    $('tab').innerHTML = allBars.map((b, i) => {
+      const act = activeByNum.get(b.num);
+      const inRange = !barRange || !!act;
+      const cls = `bar${i % 4 === 0 ? ' first' : ''}${barRange ? (inRange ? ' in-range' : ' out-range') : ''}`;
+      const numSel = (pendingRangeA === b.num) || (barRange && (b.num === barRange[0] || b.num === barRange[1]));
+      const chordsHtml = b.chords.length
+        ? `<div class="chords">${b.chords.map(([s, name]) =>
+            `<span class="ch" style="left:calc(14px + ${s / b.slots} * (100% - 28px))">${name}</span>`).join('')}</div>`
+        : '';
+      const notesList = act ? act.instNotes : b.notes;
+      const notesHtml = notesList.map(n => {
+        const idAttr = act ? ` id="n${n.k}" data-k="${n.k}"` : ' disabled';
+        return `<button type="button" class="nt"${idAttr} style="left:calc(14px + ${n.slot / b.slots} * (100% - 28px));top:${n.si * 20}%" aria-label="${stringLabel(n.si)} fret ${n.fret}"><span class="pk">${n.pick}</span>${n.fret}</button>`;
+      }).join('');
+      return `<div class="${cls}">` +
+        (b.label ? `<span class="lab">${b.label}</span>` : '') +
+        chordsHtml +
+        `<div class="lines">${[0, 1, 2, 3, 4, 5].map(s => `<i style="top:${s * 20}%"></i>`).join('')}` +
+        notesHtml +
+        `</div><button type="button" class="num${numSel ? ' sel' : ''}" data-bar="${b.num}" title="Click two bar numbers to loop a range">${b.num}</button></div>`;
+    }).join('');
     refreshNotes();
   }
+
   function refreshNotes() {
     notes.forEach(n => {
       const el = $('n' + n.k);
@@ -70,7 +202,6 @@
     const el = $('n' + cur);
     if (el && run) {
       el.classList.add('cur');
-      // Keep the current bar on screen, without jumping around too much.
       const r = el.getBoundingClientRect();
       const nowPanel = document.querySelector('.now').getBoundingClientRect();
       const topLimit = getComputedStyle(document.querySelector('.now')).position === 'sticky' ? nowPanel.bottom + 20 : 20;
@@ -79,41 +210,136 @@
     showNow();
   }
 
-  // ---- "Play this next" panel with a small fretboard picture ----
+  // ---- "Play this next" panel with a 12-fret (auto-shifting if >12) fretboard diagram ----
   function showNow() {
     const n = notes[cur];
-    if (!n) { $('nowWhere').textContent = 'Done'; $('nowNote').textContent = ''; $('fb').innerHTML = fretboard(null); $('nextup').textContent = ''; return; }
-    $('nowWhere').textContent = n.fret === 0 ? `${STRING_NAME[n.string]}, open` : `${STRING_NAME[n.string]}, fret ${n.fret}`;
-    $('nowNote').textContent = P.noteName(n.midi);
-    $('fb').innerHTML = fretboard(n);
+    if (!n) {
+      $('nowWhere').textContent = 'Done';
+      $('nowNote').textContent = '';
+      $('nowPick').textContent = '';
+      $('nowPick').style.display = 'none';
+      $('fb').innerHTML = fretboard(null);
+      $('nextup').textContent = '';
+      return;
+    }
+    $('nowWhere').textContent = n.fret === 0 ? `${stringLabel(n.si)}, open` : `${stringLabel(n.si)}, fret ${n.fret}`;
+    $('nowNote').textContent = S.capo ? `${P.noteName(n.soundingMidi)} (shape ${P.noteName(n.midi)})` : P.noteName(n.midi);
+    $('nowPick').textContent = n.pick === '↑' ? '↑ Up' : '↓ Down';
+    $('nowPick').style.display = S.picks ? '' : 'none';
+    $('fb').innerHTML = fretboard(n, notes.slice(cur + 1, cur + 3));
     const after = notes.slice(cur + 1, cur + 4).map(m => `<b>${m.string}${m.fret}</b>`).join(' · ');
     $('nextup').innerHTML = after ? `Then ${after}` : 'Last note';
   }
-  function fretboard(n) {
-    const X0 = 40, FW = 60, Y0 = 18, SG = 22;          // nut x, fret width, top string y, string gap
-    let s = `<rect x="${X0}" y="${Y0 - 8}" width="${FW * 8}" height="${SG * 5 + 16}" rx="4" fill="#3a2216"/>`;
-    [3, 5, 7].forEach(f => { s += `<circle cx="${X0 + FW * (f - 0.5)}" cy="${Y0 + SG * 2.5}" r="6" fill="#d7cbb4" opacity=".8"/>`; });
-    for (let f = 1; f <= 8; f++) s += `<line x1="${X0 + FW * f}" x2="${X0 + FW * f}" y1="${Y0 - 8}" y2="${Y0 + SG * 5 + 8}" stroke="#cfd3d6" stroke-width="3"/>`;
-    s += `<rect x="${X0 - 6}" y="${Y0 - 8}" width="8" height="${SG * 5 + 16}" fill="#efe6d2"/>`;
-    ['e', 'B', 'G', 'D', 'A', 'E'].forEach((str, i) => {
+
+  function fretboard(n, upcoming = []) {
+    const FRETS = 12;
+    const startFret = n && n.fret > FRETS ? Math.min(n.fret - 9, 4) : 1;
+    const endFret = startFret + FRETS - 1;
+    const X0 = 46, FW = 48, Y0 = 18, SG = 22;
+    const tun = currentTuning();
+    let s = `<defs><linearGradient id="rw" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#452718"/><stop offset="100%" stop-color="#2a170e"/></linearGradient></defs>`;
+    s += `<rect x="${X0}" y="${Y0 - 8}" width="${FW * FRETS}" height="${SG * 5 + 16}" rx="6" fill="url(#rw)" stroke="rgba(229,184,92,.28)" stroke-width="1"/>`;
+    // Mother-of-pearl fret inlays (3, 5, 7, 9, 15 single dot; 12 double dot).
+    for (let f = startFret; f <= endFret; f++) {
+      const cx = X0 + FW * (f - startFret + 0.5);
+      if ([3, 5, 7, 9, 15].includes(f)) {
+        s += `<circle cx="${cx}" cy="${Y0 + SG * 2.5}" r="5.5" fill="#e6dbc7" opacity=".78"/>`;
+      } else if (f === 12) {
+        s += `<circle cx="${cx}" cy="${Y0 + SG * 1.5}" r="5" fill="#e6dbc7" opacity=".82"/>`;
+        s += `<circle cx="${cx}" cy="${Y0 + SG * 3.5}" r="5" fill="#e6dbc7" opacity=".82"/>`;
+      }
+    }
+    for (let i = 1; i <= FRETS; i++) {
+      s += `<line x1="${X0 + FW * i}" x2="${X0 + FW * i}" y1="${Y0 - 8}" y2="${Y0 + SG * 5 + 8}" stroke="#cfd3d6" stroke-width="2.4" opacity=".85"/>`;
+    }
+    // Nut (ivory at fret 1, warm brass-gray if shifted past fret 1).
+    s += `<rect x="${X0 - 6}" y="${Y0 - 8}" width="8" height="${SG * 5 + 16}" rx="2" fill="${startFret === 1 ? '#f2e8d4' : '#9c8a74'}"/>`;
+    tun.labels.forEach((str, i) => {
       const y = Y0 + SG * i;
-      s += `<line x1="${X0}" x2="${X0 + FW * 8}" y1="${y}" y2="${y}" stroke="#e8e8e8" stroke-width="${1 + i * 0.5}"/>`;
-      s += `<text x="${X0 - 16}" y="${y + 5}" text-anchor="middle" font-size="17" font-weight="700" fill="currentColor">${str}</text>`;
+      s += `<line x1="${X0}" x2="${X0 + FW * FRETS}" y1="${y}" y2="${y}" stroke="#e9e4dc" stroke-width="${1 + i * 0.48}" opacity=".82"/>`;
+      s += `<text x="${X0 - 16}" y="${y + 5}" text-anchor="middle" font-size="15" font-weight="800" fill="currentColor">${str}</text>`;
     });
-    for (let f = 1; f <= 7; f += 2) s += `<text x="${X0 + FW * (f - 0.5)}" y="${Y0 + SG * 5 + 26}" text-anchor="middle" font-size="13" fill="currentColor" opacity=".7">${f}</text>`;
+    for (let f = startFret; f <= endFret; f++) {
+      if (f === startFret || [3, 5, 7, 9, 12, 15].includes(f)) {
+        const cx = X0 + FW * (f - startFret + 0.5);
+        s += `<text x="${cx}" y="${Y0 + SG * 5 + 26}" text-anchor="middle" font-size="12" font-weight="700" fill="currentColor" opacity=".68">${f}</text>`;
+      }
+    }
+    // Draw faded look-ahead ghost rings for the next 2 upcoming notes (drawn behind current note).
+    for (let ui = upcoming.length - 1; ui >= 0; ui--) {
+      const u = upcoming[ui];
+      if (!u || (n && u.si === n.si && u.fret === n.fret)) continue;
+      if (u.fret > 0 && (u.fret < startFret || u.fret > endFret)) continue;
+      const uy = Y0 + SG * u.si;
+      const op = ui === 0 ? 0.62 : 0.36;
+      if (u.fret === 0) {
+        s += `<circle cx="${X0 - 31}" cy="${uy}" r="8" fill="none" stroke="#f2b45a" stroke-width="2.5" stroke-dasharray="3 2" opacity="${op}"/>`;
+      } else {
+        const ux = X0 + FW * (u.fret - startFret + 0.5);
+        s += `<circle cx="${ux}" cy="${uy}" r="11" fill="rgba(242,180,90,.16)" stroke="#f2b45a" stroke-width="2" stroke-dasharray="3 2" opacity="${op}"/>`;
+        s += `<text x="${ux}" y="${uy + 4}" text-anchor="middle" font-size="12" font-weight="700" fill="#f7ede0" opacity="${op}">${u.fret}</text>`;
+      }
+    }
     if (n) {
       const y = Y0 + SG * n.si;
-      if (n.fret === 0) s += `<circle cx="${X0 - 28}" cy="${y}" r="9" fill="none" stroke="#e8781a" stroke-width="4"/>`;
-      else {
-        const x = X0 + FW * (Math.min(n.fret, 8) - 0.5);
-        s += `<circle cx="${x}" cy="${y}" r="13" fill="#e8781a"/><text x="${x}" y="${y + 5}" text-anchor="middle" font-size="15" font-weight="800" fill="#22160f">${n.fret}</text>`;
+      if (n.fret === 0) {
+        s += `<circle cx="${X0 - 31}" cy="${y}" r="9.5" fill="none" stroke="#eb7a1c" stroke-width="4.2"/>`;
+      } else {
+        const slotIdx = Math.max(0, Math.min(FRETS - 1, n.fret - startFret));
+        const x = X0 + FW * (slotIdx + 0.5);
+        s += `<circle cx="${x}" cy="${y}" r="14" fill="#eb7a1c" stroke="#f7d88b" stroke-width="2"/><text x="${x}" y="${y + 5}" text-anchor="middle" font-size="14" font-weight="800" fill="#1a0f08">${n.fret}</text>`;
       }
     }
     return s;
   }
 
+  // ---- 6-string Guitar Tuner panel (with clickable Karplus-Strong reference tones) ----
+  function renderTunerGrid() {
+    const tun = currentTuning();
+    const capo = S.capo || 0;
+    const order = [5, 4, 3, 2, 1, 0];
+    $('tunerGrid').innerHTML = order.map(si => {
+      const targetMidi = tun.open[si] + capo;
+      return `<button type="button" class="tstr" id="tstr-${si}" data-midi="${targetMidi}" title="Click to hear ${P.noteName(targetMidi)} reference tone">` +
+        `<b>${P.noteName(targetMidi)}</b><span>${6 - si}. ${tun.labels[si]}${capo ? ` (+${capo})` : ''}</span><span class="tone-cue">♪ hear</span></button>`;
+    }).join('');
+  }
+  function updateTuner(pitch) {
+    if (!pitch) return;
+    const tun = currentTuning();
+    const capo = S.capo || 0;
+    let bestSi = -1, bestDiff = Infinity;
+    for (let si = 0; si < 6; si++) {
+      const target = tun.open[si] + capo;
+      const diff = (P.freqToMidi(pitch.freq) - target) * 100; // cents from this string
+      if (Math.abs(diff) < Math.abs(bestDiff)) { bestDiff = diff; bestSi = si; }
+    }
+    const inTune = Math.abs(pitch.cents) <= 6;
+    $('needle').style.left = Math.max(2, Math.min(98, 50 + pitch.cents)) + '%';
+    $('needle').classList.toggle('in', inTune);
+    $('centsVal').textContent = inTune ? 'In tune' : `${pitch.cents > 0 ? '+' : ''}${pitch.cents} ¢`;
+    $('centsVal').classList.toggle('in', inTune);
+
+    for (let si = 0; si < 6; si++) {
+      const el = $('tstr-' + si);
+      if (!el) continue;
+      const isNear = si === bestSi && Math.abs(bestDiff) < 120;
+      const isTuned = isNear && Math.abs(bestDiff) <= 6;
+      el.classList.toggle('near', isNear && !isTuned);
+      el.classList.toggle('tuned', isTuned);
+    }
+    if (bestSi >= 0 && Math.abs(bestDiff) < 120) {
+      const c = Math.round(bestDiff);
+      const targetName = P.noteName(tun.open[bestSi] + capo);
+      $('tunerStatus').textContent = Math.abs(c) <= 6
+        ? `${targetName} — in tune!`
+        : `${targetName} — ${Math.abs(c)} ¢ ${c < 0 ? 'flat (tighten)' : 'sharp (loosen)'}`;
+      $('tunerFreq').textContent = `${pitch.freq.toFixed(1)} Hz`;
+    }
+  }
+
   // ---- Microphone and audio ----
-  let ctx = null, analyser = null, buf = null, timer = null, wakeLock = null;
+  let ctx = null, analyser = null, micStream = null, micSource = null, buf = null, timer = null, wakeLock = null;
   const listener = new P.NoteListener();
 
   function audioCtx() {
@@ -124,49 +350,142 @@
   async function startMic() {
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('nomic');
-      // Turn off the phone-call processing: it would "clean up" the guitar.
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
       const c = audioCtx();
+      micStream = stream;
       analyser = c.createAnalyser();
       analyser.fftSize = 16384;                       // ~1/3 second of sound each look
-      c.createMediaStreamSource(stream).connect(analyser);
+      micSource = c.createMediaStreamSource(stream);
+      micSource.connect(analyser);
       buf = new Float32Array(analyser.fftSize);
       listener.reset();
       if (timer) clearInterval(timer);
       timer = setInterval(tick, 16);
-      $('mic').textContent = 'Listening';
-      $('mic').disabled = true;
-      try { wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}  // keep a phone screen on
-      if (!run) startRun(S.mode);
+      $('mic').textContent = 'Stop listening';
+      $('mic').classList.add('active');
+      warn('');
+      try { wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
+      if (!run && !cal) startRun(S.mode, cur);
+      return true;
     } catch (e) {
       warn(e.message === 'nomic' || !window.isSecureContext
         ? 'This browser won\'t give the page the microphone here. Open it from a web address that starts with https://, or open the file directly in Chrome or Edge on your computer.'
         : 'The microphone was blocked. Allow it for this page (the icon at the left of the address bar), then press Start listening again.');
+      return false;
     }
+  }
+  function stopMic() {
+    stopCal();
+    stopRun();
+    if (timer) { clearInterval(timer); timer = null; }
+    if (micSource) { try { micSource.disconnect(); } catch (e) {} micSource = null; }
+    if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+    analyser = null;
+    if (wakeLock) { try { wakeLock.release(); } catch (e) {} wakeLock = null; }
+    $('mic').textContent = 'Start listening';
+    $('mic').classList.remove('active');
+    $('level').style.width = '0%';
+    $('tunerStatus').textContent = 'Press Start listening and pluck a string.';
+    $('tunerFreq').textContent = '';
+    refreshNotes();
   }
   function warn(t) { $('warn').textContent = t; $('warn').classList.toggle('show', !!t); }
 
-  // Runs every 16 ms: feed the latest sound to the listener, update the meters.
+  // Runs every 16 ms: feed the latest sound to the listener, update meters & tuner.
   function tick() {
-    analyser.getFloatTimeDomainData(buf);
-    const r = listener.process(buf, ctx.sampleRate, ctx.currentTime);
-    $('level').style.width = Math.min(100, r.level * 600) + '%';
-    if (r.pitch) {
-      $('needle').style.left = (50 + r.pitch.cents) + '%';
-      if (!lastHeardAt || ctx.currentTime - lastHeardAt > 0.25) $('heardNote').textContent = r.pitch.name;
+    if (analyser) {
+      analyser.getFloatTimeDomainData(buf);
+      const r = listener.process(buf, ctx.sampleRate, ctx.currentTime);
+      $('level').style.width = Math.min(100, r.level * 600) + '%';
+      if (r.pitch) {
+        updateTuner(r.pitch);
+        if (!lastHeardAt || ctx.currentTime - lastHeardAt > 0.25) $('heardNote').textContent = r.pitch.name;
+      }
+      for (const ev of r.events) {
+        if (cal) onCalNote(ev);
+        else onNote(ev);
+      }
     }
-    if (r.event) onNote(r.event);
+    if (cal && ctx.currentTime > cal.endAt) finishCal();
     if (run && run.kind !== 'follow') timeline();
   }
   let lastHeardAt = 0;
 
+  // ---- Auto Mic-Delay Calibration Wizard ----
+  async function startCal() {
+    if (cal) { stopCal(); return; }
+    stopRun();
+    if (!analyser) {
+      const ok = await startMic();
+      if (!ok) return;
+      stopRun();
+    }
+    const c = audioCtx();
+    const step = 0.75; // 80 bpm
+    const t0 = c.currentTime + 0.35;
+    const clicks = [];
+    const bus = c.createGain();
+    bus.connect(c.destination);
+    for (let i = 0; i < 6; i++) {
+      const t = t0 + i * step;
+      clicks.push(t);
+      clickTo(bus, t, i < 2);
+    }
+    cal = { clicks, step, bus, samples: [], endAt: t0 + 6 * step + 0.3 };
+    $('calBtn').textContent = 'Cancel calibration';
+    $('calBox').classList.add('show');
+    $('calMsg').textContent = 'Listen to clicks 1–2, then pluck any open string right on clicks 3, 4, 5, and 6…';
+  }
+  function onCalNote(ev) {
+    if (!cal) return;
+    // Match against clicks 3..6 (indices 2..5).
+    let best = null, bestErr = Infinity;
+    for (let i = 2; i < cal.clicks.length; i++) {
+      const err = ev.time - cal.clicks[i];
+      if (Math.abs(err) < Math.abs(bestErr)) { bestErr = err; best = i; }
+    }
+    if (best !== null && bestErr > -0.15 && bestErr < 0.35) {
+      cal.samples.push(bestErr);
+      $('calMsg').textContent = `Got ${cal.samples.length} of 4 plucks (latest: ${Math.round(bestErr * 1000)} ms)…`;
+    }
+  }
+  function finishCal() {
+    if (!cal) return;
+    const c = cal;
+    stopCal();
+    if (c.samples.length < 2) {
+      $('calBox').classList.add('show');
+      $('calMsg').textContent = 'Heard fewer than 2 plucks. Move closer to the mic and try Calibrate delay again.';
+      return;
+    }
+    const sorted = c.samples.slice().sort((a, b) => a - b);
+    const med = sorted[Math.floor(sorted.length / 2)];
+    const ms = Math.max(0, Math.min(300, Math.round((med * 1000) / 10) * 10));
+    S.lat = ms;
+    lat.value = ms;
+    $('latV').textContent = ms;
+    save();
+    $('calBox').classList.add('show');
+    $('calMsg').textContent = `Measured ${Math.round(med * 1000)} ms across ${c.samples.length} plucks — set Mic delay correction to ${ms} ms.`;
+  }
+  function stopCal() {
+    if (cal && cal.bus) { try { cal.bus.disconnect(); } catch (e) {} }
+    cal = null;
+    $('calBtn').textContent = 'Calibrate delay';
+  }
+
   // ---- The follower ----
-  const matches = (ev, n) => P.matches(ev, n.midi, S.oct);
+  const matches = (ev, n) => P.matches(ev, n.soundingMidi, S.oct);
 
   const log = [];          // recent notes heard, for testing
   function onNote(ev) {
     lastHeardAt = ctx.currentTime;
-    log.push({ heard: ev.name, t: +ev.time.toFixed(3), want: notes[cur] ? P.noteName(notes[cur].midi) : '', ratio: notes[cur] ? +(ev.grew[notes[cur].midi] / ev.grew[ev.midi]).toFixed(2) : 0 });
+    log.push({
+      heard: ev.name,
+      t: +ev.time.toFixed(3),
+      want: notes[cur] ? P.noteName(notes[cur].soundingMidi) : '',
+      ratio: notes[cur] && ev.grew[ev.midi] ? +(ev.grew[notes[cur].soundingMidi] / ev.grew[ev.midi]).toFixed(2) : 0
+    });
     if (log.length > 400) log.shift();
     $('heardNote').textContent = ev.name;
     if (!run || run.kind === 'listen' || ctx.currentTime < (run.quietUntil || 0)) return;
@@ -181,10 +500,8 @@
         if (!run.startedAt) run.startedAt = ctx.currentTime;
         if (cur + 1 >= notes.length) { setCur(notes.length); finish(); }
         else setCur(cur + 1);
-      } else if (notes[cur + 1] && (ev.midi === notes[cur + 1].midi || (S.oct && (ev.midi - notes[cur + 1].midi) % 12 === 0))) {
-        // You played the note AFTER this one: maybe a skipped note, or a pick
-        // I didn't catch. Mark this one missed and carry on, rather than
-        // getting stuck out of step with you.
+      } else if (notes[cur + 1] && matches(ev, notes[cur + 1])) {
+        // You played the note AFTER this one: mark this one missed and carry on.
         n.state = 'miss';
         $('n' + n.k).className = 'nt miss';
         notes[cur + 1].state = 'hit';
@@ -196,7 +513,7 @@
         wrongCount++;
         const el = $('n' + n.k);
         el.classList.remove('wrong'); void el.offsetWidth; el.classList.add('wrong');
-        say('bad', `That was ${ev.name}. Looking for ${P.noteName(n.midi)}.`);
+        say('bad', `That was ${ev.name}. Looking for ${P.noteName(n.soundingMidi)}.`);
       }
       return;
     }
@@ -206,7 +523,7 @@
       const t = ev.time - S.lat / 1000;
       const sd = slotDur(), early = Math.min(0.15, sd * 0.5), late = Math.min(0.2, sd * 0.6);
       for (let k = run.judged; k < notes.length; k++) {
-        const n = notes[k], due = run.start + n.at * sd;
+        const n = notes[k], due = run.start + (n.at - run.startSlot) * sd;
         if (due - early > t) break;                  // later notes: too early for them
         if (n.state || t > due + late) continue;     // already done, or its window passed
         if (matches(ev, n)) {
@@ -230,89 +547,124 @@
   function timeline() {
     const now = ctx.currentTime, sd = slotDur();
     if (now < run.start) {
-      const beat = Math.floor((now - run.t0) / (sd * tune.slotsPerBeat)) + 1;
-      $('nowLabel').textContent = `Count-in: ${beat} of ${tune.beatsPerBar}`;
+      const beat = Math.max(1, Math.floor((now - run.t0) / (sd * tune.slotsPerBeat)) + 1);
+      $('nowLabel').textContent = `Count-in: ${Math.min(beat, tune.beatsPerBar)} of ${tune.beatsPerBar}`;
       return;
     }
     $('nowLabel').textContent = run.kind === 'listen' ? 'Listening to the tune' : 'Play this now';
     const late = Math.min(0.2, sd * 0.6);
     if (run.kind === 'tempo') {
-      while (run.judged < notes.length && now - S.lat / 1000 > run.start + notes[run.judged].at * sd + late) {
+      while (run.judged < notes.length && now - S.lat / 1000 > run.start + (notes[run.judged].at - run.startSlot) * sd + late) {
         const n = notes[run.judged];
         if (!n.state) { n.state = 'miss'; $('n' + n.k).className = 'nt miss'; }
         run.judged++;
       }
     }
-    let k = cur;
-    while (k + 1 < notes.length && run.start + notes[k + 1].at * sd <= now) k++;
+    let k = Math.max(cur, run.from);
+    while (k + 1 < notes.length && run.start + (notes[k + 1].at - run.startSlot) * sd <= now) k++;
     if (k !== cur) setCur(k);
-    if (now > run.start + totalSlots * sd + late + 0.05) finish();
+    if (now > run.start + (totalSlots - run.startSlot) * sd + late + 0.05) finish();
   }
 
   // ---- Starting, stopping and scoring a run ----
   function resetNotes(from = 0) {
-    notes.forEach(n => { if (n.k >= from) { n.state = ''; delete n.off; } });
+    notes.forEach(n => { if (n.k >= from) { n.state = ''; delete n.off; } else { n.state = ''; delete n.off; } });
   }
   function startRun(kind, from = 0) {
+    stopCal();
     stopRun();
     hideResult();
+    if (!notes.length) return;
+    from = Math.max(0, Math.min(notes.length - 1, from));
     resetNotes(from);
     wrongCount = 0;
-    run = { kind, judged: from, stray: 0 };
+    // In tempo/listen, snap `from` to the start of the tapped note's bar for a musical count-in.
+    const startBarIdx = kind === 'follow' ? 0 : notes[from].barIdx;
+    const startNoteIdx = kind === 'follow' ? from : (bars[startBarIdx].instNotes[0] ? bars[startBarIdx].instNotes[0].k : from);
+    const startSlot = kind === 'follow' ? 0 : bars[startBarIdx].startSlot;
+
+    run = { kind, from: startNoteIdx, judged: startNoteIdx, startSlot, stray: 0 };
     if (kind === 'follow') {
       $('nowLabel').textContent = 'Play this next';
       refreshNotes(); setCur(from);
       return;
     }
     const c = audioCtx(), sd = slotDur(), beat = sd * tune.slotsPerBeat;
-    run.t0 = c.currentTime + 0.15;
+    if (kind === 'listen' && B && B.warm) B.warm(c, notes.map(n => n.soundingMidi));
+    run.t0 = c.currentTime + 0.2;
     run.start = run.t0 + beat * tune.beatsPerBar;     // one bar of count-in
     run.bus = c.createGain(); run.bus.connect(c.destination);
-    if (kind === 'tempo' && S.click) {
-      const beats = tune.beatsPerBar + Math.ceil(totalSlots / tune.slotsPerBeat);
-      for (let i = 0; i < beats; i++) click(run.t0 + i * beat, i % tune.beatsPerBar === 0);
+
+    if (kind === 'tempo') {
+      if (S.accomp === 'band' && B) {
+        run.band = B.create(c, run.bus, { drum: 0.75, chords: 0.5, melody: 0, crowd: 0, click: 0 });
+        run.band.schedule({
+          begin: run.start,
+          sd,
+          slotsPerBeat: tune.slotsPerBeat,
+          beatsPerBar: tune.beatsPerBar,
+          bars,
+          swing: useSwing(),
+          transpose: S.capo || 0,
+          startSlot
+        });
+      } else if (S.accomp === 'click') {
+        const beats = tune.beatsPerBar + Math.ceil((totalSlots - startSlot) / tune.slotsPerBeat);
+        for (let i = 0; i < beats; i++) clickTo(run.bus, run.t0 + i * beat, i % tune.beatsPerBar === 0);
+      }
     }
     if (kind === 'listen') {
-      for (let i = 0; i < tune.beatsPerBar; i++) click(run.t0 + i * beat, i === 0);
-      notes.forEach(n => pluck(n.midi, run.start + n.at * sd, n.len * sd));
+      for (let i = 0; i < tune.beatsPerBar; i++) clickTo(run.bus, run.t0 + i * beat, i === 0);
+      run.band = B ? B.create(c, run.bus, { drum: 0, chords: 0, melody: 0, crowd: 0, click: 0 }) : null;
+      for (let k = startNoteIdx; k < notes.length; k++) {
+        const n = notes[k];
+        const nextAt = k + 1 < notes.length ? notes[k + 1].at : totalSlots;
+        const dur = Math.max(0.22, (nextAt - n.at) * sd);
+        const t = run.start + (n.at - startSlot) * sd;
+        if (run.band && run.band.guitar) run.band.guitar(n.soundingMidi, t, dur, 0.72, n.si);
+        else pluck(n.soundingMidi, t, dur);
+      }
     }
     run.quietUntil = kind === 'listen' ? Infinity : 0;
-    cur = -1; refreshNotes(); setCur(0);
-    if (!timer) timer = setInterval(() => run && timeline(), 16);   // "Hear it" works without the mic
+    cur = -1; refreshNotes(); setCur(startNoteIdx);
+    if (!timer) timer = setInterval(tick, 16);   // "Hear it" works without the mic
   }
   function stopRun() {
+    if (run && run.band) { try { run.band.stop(); } catch (e) {} }
     if (run && run.bus) { try { run.bus.disconnect(); } catch (e) {} }
     run = null;
+    if (!analyser && timer) { clearInterval(timer); timer = null; }
   }
-  function click(time, accent) {
+  function clickTo(bus, time, accent) {
     const o = ctx.createOscillator(), g = ctx.createGain();
     o.frequency.value = accent ? 3600 : 3100;   // pitched far above guitar notes so the mic can't mistake it for one
     g.gain.setValueAtTime(0.0001, time);
     g.gain.exponentialRampToValueAtTime(accent ? 0.5 : 0.3, time + 0.002);
     g.gain.exponentialRampToValueAtTime(0.0001, time + 0.04);
-    o.connect(g); g.connect(run.bus); o.start(time); o.stop(time + 0.05);
+    o.connect(g); g.connect(bus); o.start(time); o.stop(time + 0.05);
   }
-  // A simple plucked-string sound: two oscillators with a fast fade.
+  // Realistic Karplus-Strong plucked acoustic guitar (delegated to band.js).
   function pluck(midi, time, len) {
+    if (B && B.pluck) { B.pluck(ctx, run.bus, midi, time, len, 0.52); return; }
     const f = P.midiToFreq(midi), g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, time);
     g.gain.exponentialRampToValueAtTime(0.35, time + 0.005);
     g.gain.exponentialRampToValueAtTime(0.0001, time + Math.max(0.25, len) + 0.4);
-    [[1, 'triangle', 1], [2, 'sine', 0.3]].forEach(([h, type, amp]) => {
-      const o = ctx.createOscillator(), og = ctx.createGain();
-      o.type = type; o.frequency.value = f * h; og.gain.value = amp;
-      o.connect(og); og.connect(g); o.start(time); o.stop(time + Math.max(0.25, len) + 0.5);
-    });
-    g.connect(run.bus);
+    const o = ctx.createOscillator();
+    o.type = 'triangle'; o.frequency.value = f;
+    o.connect(g); g.connect(run.bus); o.start(time); o.stop(time + Math.max(0.25, len) + 0.5);
   }
 
   function finish() {
     if (!run) return;
     const kind = run.kind, r = run;
     run = null;
-    if (r.bus) setTimeout(() => { try { r.bus.disconnect(); } catch (e) {} }, 600);
+    if (r.band) setTimeout(() => { try { r.band.stop(); } catch (e) {} }, 600);
+    if (r.bus) setTimeout(() => { try { r.bus.disconnect(); } catch (e) {} }, 900);
+    if (!analyser && timer) { clearInterval(timer); timer = null; }
     refreshNotes();
     let html = '';
+    let suggestedLat = null;
     if (kind === 'follow') {
       const secs = r.startedAt ? Math.round(ctx.currentTime - r.startedAt) : 0;
       const skipped = notes.filter(n => n.state === 'miss').length;
@@ -320,17 +672,25 @@
         `${skipped ? `, ${skipped} skipped (in red)` : ''}, in ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}.</p>` +
         `<p class="small">When it feels easy, switch to "Play in time" at a slow tempo.</p>`;
     } else if (kind === 'tempo') {
-      const hits = notes.filter(n => n.state === 'hit'), total = notes.length;
-      const pct = Math.round(hits.length / total * 100);
+      const active = notes.slice(r.from);
+      const hits = active.filter(n => n.state === 'hit'), total = active.length;
+      const pct = total ? Math.round(hits.length / total * 100) : 0;
       const avg = hits.length ? hits.reduce((a, n) => a + n.off, 0) / hits.length : 0;
-      const key = `${tune.id}|${S.part}|${bpm()}`;
-      const clean = hits.length === total;
+      const key = `${tune.id}|${S.part}|${barRange ? barRange.join('-') : 'all'}|${bpm()}`;
+      const clean = hits.length === total && total > 0;
       S.streak[key] = clean ? (S.streak[key] || 0) + 1 : 0; save();
       const st = S.streak[key];
+      if (hits.length >= Math.max(6, total * 0.6) && Math.abs(avg * 1000) >= 30) {
+        suggestedLat = Math.max(0, Math.min(300, Math.round((S.lat + avg * 1000) / 10) * 10));
+        if (suggestedLat === S.lat) suggestedLat = null;
+      }
       html = `<h2>${hits.length} of ${total} notes in time (${pct}%) at ${bpm()} bpm</h2>` +
         `<p>On average you were ${Math.abs(Math.round(avg * 1000))} ms ${avg < 0 ? 'early' : 'late'}.${r.stray ? ` ${r.stray} extra or wrong notes.` : ''}</p>` +
         `<p>Clean runs in a row at this tempo: <b>${st}</b>. ${st >= 3 ? 'That\'s three: time to go up 5 bpm.' : 'Three clean runs in a row, then raise it 5 bpm.'}</p>` +
-        (st >= 3 ? `<button type="button" class="go" id="up5">Try ${bpm() + 5} bpm</button>` : '');
+        `<div class="btns">` +
+        (st >= 3 ? `<button type="button" class="go" id="up5">Try ${bpm() + 5} bpm</button>` : '') +
+        (suggestedLat !== null ? `<button type="button" id="applyLat">Adjust mic delay to ${suggestedLat} ms</button>` : '') +
+        `</div>`;
     } else {
       html = '<p>That\'s how it goes. Now press Start listening and try it.</p>';
     }
@@ -338,6 +698,13 @@
     $('result').classList.add('show');
     const up = $('up5');
     if (up) up.onclick = () => { setBpm(bpm() + 5); startRun('tempo'); };
+    const ap = $('applyLat');
+    if (ap && suggestedLat !== null) {
+      ap.onclick = () => {
+        S.lat = suggestedLat; lat.value = suggestedLat; $('latV').textContent = suggestedLat; save();
+        ap.textContent = `Mic delay set to ${suggestedLat} ms`; ap.disabled = true;
+      };
+    }
     if (S.loop && kind !== 'listen' && analyser) setTimeout(() => { if (!run) startRun(kind); }, 1500);
     else if (kind === 'listen' && analyser) setTimeout(() => { if (!run) startRun(S.mode); }, 800);
   }
@@ -345,7 +712,7 @@
 
   // ---- Controls ----
   function setBpm(v) {
-    S.bpm[tune.id] = Math.max(30, Math.min(200, Math.round(v) || tune.bpm));
+    S.bpm[tune.id] = Math.max(30, Math.min(240, Math.round(v) || tune.bpm));
     $('bpm').value = S.bpm[tune.id]; save();
   }
   function setMode(m) {
@@ -354,40 +721,208 @@
     $('mTempo').setAttribute('aria-pressed', m === 'tempo');
     if (analyser) startRun(m); else { stopRun(); build(); }
   }
+  function fillTunes() {
+    resolveTuneIndex();
+    $('tune').innerHTML = T.TUNES.map((t, i) => `<option value="${i}">${t.name}${t.custom ? ' (custom)' : ''}</option>`).join('');
+    $('tune').value = S.tune;
+    renderCustomList();
+  }
   function fillParts() {
-    $('part').innerHTML = (T.TUNES[S.tune] || T.TUNES[0]).practice.map((p, i) => `<option value="${i}">${p.label}</option>`).join('');
+    const t = T.TUNES[S.tune] || T.TUNES[0];
+    if (!t.practice[S.part]) S.part = 0;
+    $('part').innerHTML = t.practice.map((p, i) => `<option value="${i}">${p.label}</option>`).join('');
     $('part').value = S.part;
   }
-  $('tune').innerHTML = T.TUNES.map((t, i) => `<option value="${i}">${t.name}</option>`).join('');
-  $('tune').value = S.tune;
-  $('tune').onchange = e => { S.tune = +e.target.value; S.part = 0; save(); fillParts(); stopRun(); build(); if (analyser) startRun(S.mode); };
-  $('part').onchange = e => { S.part = +e.target.value; save(); stopRun(); build(); if (analyser) startRun(S.mode); };
-  $('mic').onclick = startMic;
+  function renderCustomList() {
+    const custom = T.TUNES.filter(t => t.custom);
+    $('customList').innerHTML = custom.map(t =>
+      `<span class="custom-pill">${t.name} <button type="button" class="mini" data-del-custom="${t.id}">Remove</button></span>`
+    ).join('');
+  }
+
+  // Apply URL deep-link parameters (?tune=apron&part=2&bars=5-8) if present.
+  function applyUrlParams() {
+    try {
+      const q = new URLSearchParams(window.location.search);
+      const tid = q.get('tune');
+      if (tid) {
+        const idx = T.TUNES.findIndex(t => t.id === tid);
+        if (idx >= 0) { S.tune = idx; S.tuneId = tid; S.part = 0; }
+      }
+      const part = q.get('part');
+      if (part !== null && !Number.isNaN(+part)) S.part = +part;
+      const br = q.get('bars');
+      if (br) {
+        const m = /^(\d+)(?:-(\d+))?$/.exec(br.trim());
+        if (m) {
+          const a = +m[1], b = m[2] ? +m[2] : a;
+          barRange = [Math.min(a, b), Math.max(a, b)];
+        }
+      }
+      const bm = q.get('bpm');
+      if (bm && +bm >= 30 && +bm <= 240 && S.tuneId) S.bpm[S.tuneId] = Math.round(+bm);
+    } catch (e) {}
+  }
+
+  $('tune').onchange = e => {
+    S.tune = +e.target.value; S.tuneId = T.TUNES[S.tune].id; S.part = 0;
+    barRange = null; pendingRangeA = null;
+    save(); fillParts(); stopRun(); build();
+    if (analyser) startRun(S.mode);
+  };
+  $('part').onchange = e => {
+    S.part = +e.target.value; barRange = null; pendingRangeA = null;
+    save(); stopRun(); build();
+    if (analyser) startRun(S.mode);
+  };
+  $('mic').onclick = () => { if (analyser) stopMic(); else startMic(); };
   $('mFollow').onclick = () => setMode('follow');
   $('mTempo').onclick = () => setMode('tempo');
   $('slower').onclick = () => setBpm(bpm() - 5);
   $('faster').onclick = () => setBpm(bpm() + 5);
   $('bpm').onchange = e => setBpm(+e.target.value);
-  $('listen').onclick = () => startRun('listen');
+  $('accomp').value = S.accomp;
+  $('accomp').onchange = e => { S.accomp = e.target.value; save(); if (run && run.kind === 'tempo') startRun('tempo'); };
+  $('listen').onclick = () => startRun('listen', cur);
   $('restart').onclick = () => { if (analyser) startRun(S.mode); else { stopRun(); build(); } };
   $('loop').checked = S.loop; $('loop').onchange = e => { S.loop = e.target.checked; save(); };
+  $('clearRange').onclick = () => {
+    barRange = null; pendingRangeA = null;
+    stopRun(); build();
+    if (analyser) startRun(S.mode);
+  };
+
+  // Click a note to start from there (any mode), or click bar numbers to set A-B loop range.
   $('tab').addEventListener('click', e => {
-    const b = e.target.closest('.nt'); if (!b) return;
-    if (S.mode === 'follow' && analyser) startRun('follow', +b.dataset.k);
+    const numBtn = e.target.closest('.num');
+    if (numBtn) {
+      const bn = +numBtn.dataset.bar;
+      if (pendingRangeA === null) {
+        pendingRangeA = bn;
+        barRange = null;
+        stopRun(); build();
+        if (analyser) startRun(S.mode);
+      } else {
+        barRange = [Math.min(pendingRangeA, bn), Math.max(pendingRangeA, bn)];
+        pendingRangeA = null;
+        stopRun(); build();
+        if (analyser) startRun(S.mode);
+      }
+      return;
+    }
+    const b = e.target.closest('.nt');
+    if (!b || b.disabled) return;
+    const k = +b.dataset.k;
+    if (run && run.kind === 'listen') startRun('listen', k);
+    else if (analyser) startRun(S.mode, k);
+    else { setCur(k); }
   });
-  const sens = $('sens'), lat = $('lat');
-  sens.value = S.sens; listener.onsetRatio = S.sens;
+
+  // Clickable setup summary chips open Settings directly; clickable tuner cards pluck reference pitches.
+  $('setupChips').addEventListener('click', () => {
+    $('settingsDetails').open = true;
+    $('settingsDetails').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+  $('tunerGrid').addEventListener('click', e => {
+    const card = e.target.closest('.tstr');
+    if (!card) return;
+    const midi = +card.dataset.midi;
+    const c = audioCtx();
+    if (B && B.pluck) B.pluck(c, c.destination, midi, c.currentTime + 0.01, 1.3, 0.7);
+    $('tunerStatus').textContent = `Reference tone: ${P.noteName(midi)} (${P.midiToFreq(midi).toFixed(1)} Hz)`;
+  });
+
+  // Light / Dark theme toggle
+  const THEME_KEY = 'trad-theme-v1';
+  function applyTheme(theme) {
+    if (theme === 'light' || theme === 'dark') document.documentElement.setAttribute('data-theme', theme);
+    else document.documentElement.removeAttribute('data-theme');
+    const dark = theme === 'dark' || (!theme && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    $('themeBtn').textContent = dark ? '☀ Light' : '☾ Dark';
+  }
+  let curTheme = null;
+  try { curTheme = localStorage.getItem(THEME_KEY); } catch (e) {}
+  applyTheme(curTheme);
+  $('themeBtn').onclick = () => {
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark' ||
+      (!document.documentElement.getAttribute('data-theme') && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    curTheme = isDark ? 'light' : 'dark';
+    try { localStorage.setItem(THEME_KEY, curTheme); } catch (e) {}
+    applyTheme(curTheme);
+  };
+
+  $('sens').value = S.sens; listener.onsetRatio = S.sens;
+  const sens = $('sens'), lat = $('lat'), capo = $('capo');
   sens.oninput = () => { S.sens = +sens.value; listener.onsetRatio = S.sens; save(); };
   lat.value = S.lat; $('latV').textContent = S.lat;
-  lat.oninput = () => { S.lat = +lat.value; $('latV').textContent = S.lat; save(); };
+  lat.oninput = () => { S.lat = +lat.value; $('latV').textContent = S.lat; save(); renderSetupChips(); };
+  $('calBtn').onclick = startCal;
+  $('tuning').value = S.tuning;
+  $('tuning').onchange = e => { S.tuning = e.target.value; save(); stopRun(); build(); if (analyser) startRun(S.mode); };
+  capo.value = S.capo || 0; $('capoV').textContent = S.capo || 0;
+  capo.oninput = () => { S.capo = +capo.value; $('capoV').textContent = S.capo; save(); stopRun(); build(); if (analyser) startRun(S.mode); };
   $('oct').checked = S.oct; $('oct').onchange = e => { S.oct = e.target.checked; save(); };
-  $('click').checked = S.click; $('click').onchange = e => { S.click = e.target.checked; save(); };
+  $('picks').checked = S.picks; $('picks').onchange = e => { S.picks = e.target.checked; save(); $('tab').classList.toggle('hide-picks', !S.picks); showNow(); };
+  $('swing').checked = S.swing; $('swing').onchange = e => { S.swing = e.target.checked; save(); stopRun(); build(); if (analyser) startRun(S.mode); };
+
+  // Export / Import backup
+  $('exportBtn').onclick = () => {
+    const blob = new Blob([T.exportBackup()], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `trad-tune-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    $('backupMsg').textContent = 'Backup downloaded.';
+  };
+  $('importBtn').onclick = () => $('importFile').click();
+  $('importFile').onchange = async e => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    try {
+      const n = T.importBackup(await f.text());
+      $('backupMsg').textContent = `Restored ${n} saved section(s). Reloading…`;
+      setTimeout(() => location.reload(), 600);
+    } catch (err) {
+      $('backupMsg').textContent = err.message || 'Could not import that file.';
+    }
+    e.target.value = '';
+  };
+
+  // Custom ABC import
+  $('abcAdd').onclick = () => {
+    const text = $('abcInput').value.trim();
+    if (!text) { $('abcMsg').textContent = 'Paste some ABC notation first.'; return; }
+    try {
+      const added = T.addCustomABC(text, { name: $('abcTitle').value.trim() || undefined });
+      S.tuneId = added.id;
+      S.tune = T.TUNES.findIndex(t => t.id === added.id);
+      S.part = 0; barRange = null; pendingRangeA = null;
+      save(); fillTunes(); fillParts(); stopRun(); build();
+      $('abcInput').value = ''; $('abcTitle').value = '';
+      $('abcMsg').textContent = `Added "${added.name}" (${added.bars.length} bars).`;
+      if (analyser) startRun(S.mode);
+    } catch (err) {
+      $('abcMsg').textContent = err.message || 'Could not read that ABC notation.';
+    }
+  };
+  $('customList').addEventListener('click', e => {
+    const btn = e.target.closest('[data-del-custom]');
+    if (!btn) return;
+    const id = btn.dataset.delCustom;
+    T.removeCustomABC(id);
+    if (S.tuneId === id) { S.tuneId = T.TUNES[0].id; S.tune = 0; S.part = 0; barRange = null; }
+    save(); fillTunes(); fillParts(); stopRun(); build();
+  });
+
   document.addEventListener('visibilitychange', async () => {
     if (document.visibilityState === 'visible' && analyser) { try { wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {} }
   });
 
+  applyUrlParams();
   $('mFollow').setAttribute('aria-pressed', S.mode === 'follow');
   $('mTempo').setAttribute('aria-pressed', S.mode === 'tempo');
+  fillTunes();
   fillParts();
   build();
 
