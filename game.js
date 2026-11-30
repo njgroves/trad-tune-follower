@@ -14,16 +14,34 @@
 
   // ---- Levels. part = index into the tune's practice list (0 = whole tune, 1 = A part).
   // needs = the level you must clear (grade B or better) to unlock this one.
+  // The ladder, easiest first. Each tune's Warm-up unlocks once you've cleared
+  // the previous tune's Session. repeat = play the chunk that many times (for short drills).
+  const L = (tune, name, desc, part, bpm, needs, extra = {}) => Object.assign({ id: `${tune}-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`, tune, name, desc, part, bpm, needs }, extra);
   const LEVELS = [
-    { id: 'kettle-1', tune: 'kettle', name: 'Warm-up', desc: 'A part, slow', part: 1, bpm: 60, needs: null },
-    { id: 'kettle-2', tune: 'kettle', name: 'Session', desc: 'Whole tune, steady', part: 0, bpm: 80, needs: 'kettle-1' },
-    { id: 'kettle-3', tune: 'kettle', name: 'Full tilt', desc: 'Whole tune, dance speed', part: 0, bpm: 100, needs: 'kettle-2' },
-    { id: 'mussels-1', tune: 'mussels', name: 'Warm-up', desc: 'A part, slow', part: 1, bpm: 50, needs: null },
-    { id: 'mussels-2', tune: 'mussels', name: 'Session', desc: 'Whole tune, steady', part: 0, bpm: 65, needs: 'mussels-1' },
-    { id: 'mussels-3', tune: 'mussels', name: 'Full tilt', desc: 'Whole tune, target speed', part: 0, bpm: 80, needs: 'mussels-2' },
-    { id: 'kesh-1', tune: 'kesh', name: 'Warm-up', desc: 'A part, slow', part: 1, bpm: 40, needs: 'mussels-2' },
-    { id: 'kesh-2', tune: 'kesh', name: 'Session', desc: 'Whole tune, steady', part: 0, bpm: 55, needs: 'kesh-1' },
-    { id: 'kesh-3', tune: 'kesh', name: 'Full tilt', desc: 'Whole tune, target speed', part: 0, bpm: 80, needs: 'kesh-2' }
+    L('kettle', 'Warm-up', 'A part, slow', 1, 60, null),
+    L('kettle', 'Session', 'Whole tune, steady', 0, 80, 'kettle-warm-up'),
+    L('kettle', 'Full tilt', 'Whole tune, dance speed', 0, 100, 'kettle-session'),
+    L('mussels', 'Warm-up', 'A part, slow', 1, 50, null),
+    L('mussels', 'Session', 'Whole tune, steady', 0, 65, 'mussels-warm-up'),
+    L('mussels', 'Full tilt', 'Whole tune, plan target', 0, 80, 'mussels-session'),
+    L('kesh', 'Warm-up', 'A part, slow', 1, 40, 'mussels-session'),
+    L('kesh', 'Session', 'Whole tune, steady', 0, 55, 'kesh-warm-up'),
+    L('kesh', 'Full tilt', 'Whole tune, plan target', 0, 80, 'kesh-session'),
+    L('silver', 'Warm-up', 'A part, slow', 1, 50, 'kesh-session'),
+    L('silver', 'High B part', 'B part, slow: frets 5 and 7', 2, 50, 'silver-warm-up'),
+    L('silver', 'Session', 'Whole tune, steady', 0, 65, 'silver-high-b-part'),
+    L('silver', 'Full tilt', 'Whole tune, plan target', 0, 80, 'silver-session'),
+    L('drowsy', 'Warm-up', 'A part, slow', 1, 50, 'silver-session'),
+    L('drowsy', 'B part', 'B part, slow', 2, 50, 'drowsy-warm-up'),
+    L('drowsy', 'Session', 'Whole tune, steady', 0, 65, 'drowsy-b-part'),
+    L('drowsy', 'Full tilt', 'Whole tune, quick', 0, 85, 'drowsy-session'),
+    L('apron', 'Warm-up', 'A part, slow', 1, 50, 'drowsy-session'),
+    L('apron', 'Drill 1', 'B part bars 1–2, four times', 3, 45, 'apron-warm-up', { repeat: 4 }),
+    L('apron', 'Drill 2', 'B part bars 3–4, four times', 4, 45, 'apron-drill-1', { repeat: 4 }),
+    L('apron', 'B part', 'Whole B part, slow', 2, 50, 'apron-drill-2'),
+    L('apron', 'Slow session', 'Whole tune, slow', 0, 60, 'apron-b-part'),
+    L('apron', 'Session', 'Whole tune, steady', 0, 75, 'apron-slow-session'),
+    L('apron', 'Final boss', 'Whole tune at a real session pace', 0, 95, 'apron-session', { boss: true })
   ];
   const GRADES = [['S', 0.95], ['A', 0.85], ['B', 0.7], ['C', 0.5], ['D', 0]];
   const gradeFor = acc => GRADES.find(g => acc >= g[1])[0];
@@ -40,6 +58,11 @@
   try { const f = JSON.parse(localStorage.getItem('trad-follower-v1')); if (f) Object.assign(G, { sens: f.sens, lat: f.lat, oct: f.oct }); } catch (e) {}
   try { const saved = JSON.parse(localStorage.getItem(KEY)) || {}; Object.assign(G, saved, { mix: Object.assign(G.mix, saved.mix || {}) }); } catch (e) {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(G)); } catch (e) {} };
+  // Level ids used to be "mussels-1" etc.; carry old scores over to the new names.
+  for (const [k, v] of Object.entries(G.best)) {
+    const m = /^(\w+)-([123])$/.exec(k);
+    if (m) { G.best[`${m[1]}-${['warm-up', 'session', 'full-tilt'][m[2] - 1]}`] = v; delete G.best[k]; }
+  }
   const unlocked = lv => !lv.needs || passes((G.best[lv.needs] || {}).grade);
 
   // ---- Daily streak. Dates are your local calendar days, like "2026-11-30".
@@ -66,9 +89,11 @@
   function renderMenu() {
     const byTune = {};
     LEVELS.forEach(lv => (byTune[lv.tune] = byTune[lv.tune] || []).push(lv));
-    $('tunes').innerHTML = Object.keys(byTune).map(tid => {
+    const ids = Object.keys(byTune);
+    $('tunes').innerHTML = ids.map((tid, step) => {
       const t = tuneById(tid);
-      return `<div class="tune"><h2>${t.name}</h2><div class="small">${t.meta}</div><div class="levels">` +
+      const boss = byTune[tid].some(l => l.boss);
+      return `<div class="tune${boss ? ' boss' : ''}"><div class="small">Step ${step + 1} of ${ids.length}${boss ? ' · the final boss' : ''}</div><h2>${t.name}</h2><div class="small">${t.meta}</div><div class="levels">` +
         byTune[tid].map(lv => {
           const b = G.best[lv.id], open = unlocked(lv);
           const need = lv.needs && LEVELS.find(x => x.id === lv.needs);
@@ -134,13 +159,18 @@
     // Lay the notes out in time, exactly as practice mode does.
     const notes = [];
     let slots = 0;
-    tune.practice[level.part].play.forEach(([, a, b]) => {
+    const plan = [];
+    for (let r = 0; r < (level.repeat || 1); r++) plan.push(...tune.practice[level.part].play);
+    plan.forEach(([, a, b]) => {
       for (let i = a; i <= b; i++) {
         const bar = tune.bars[i];
         bar.notes.forEach(n => notes.push({ midi: n.midi, si: n.si, fret: n.fret, len: n.len * sd, long: n.len >= 2, at: slots + n.slot, state: '' }));
         slots += bar.slots;
       }
     });
+    // Only listen for notes up to an octave above this tune's highest note:
+    // fewer candidates means fewer "heard a squeak way up high" mistakes.
+    listener.noteOpts = { hi: Math.max(...notes.map(n => n.midi)) + 12 };
     // Notes need a few seconds to scroll in, and the last bar before the
     // first note is a count-in.
     const t0 = ctx.currentTime + 0.2;
@@ -148,7 +178,7 @@
     const begin = t0 + lead;
     notes.forEach(n => { n.due = begin + n.at * sd; });
     const bars = [];
-    tune.practice[level.part].play.forEach(([, a, b]) => { for (let i = a; i <= b; i++) bars.push(tune.bars[i]); });
+    plan.forEach(([, a, b]) => { for (let i = a; i <= b; i++) bars.push(tune.bars[i]); });
     run = {
       tune, notes, sd, beat, begin, t0, judged: 0, score: 0, streak: 0, bestStreak: 0, mult: 1,
       perfect: 0, good: 0, miss: 0, fx: [], end: notes[notes.length - 1].due + notes[notes.length - 1].len + 0.6,

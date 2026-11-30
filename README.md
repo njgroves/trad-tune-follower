@@ -36,8 +36,10 @@ you haven't beaten.
 - **Perfect** (within 70 ms) is worth 100 and **Good** is worth 50. Every 10
   notes in a row raise the multiplier, up to ×4. A miss resets it.
 - Grades: S is 95% accuracy or more, A is 85%, B is 70%, C is 50%.
-- A B or better unlocks the next level: Warm-up → Session → Full tilt.
-  Clearing Mussels: Session unlocks the Kesh Jig.
+- A B or better unlocks the next level. The ladder runs The Kettle's On → Mussels in the Corner →
+  the Kesh Jig → The Silver Spear → Drowsy Maggie → **The Mason's Apron** (the final boss). Each tune's
+  Session level unlocks the next tune. The Apron has two short B part drills, each played four times,
+  before you take on the whole tune.
 - **The Kettle's On** is an original polka written for this app. It's the easiest tune in the game:
   all first position, frets 0 to 4 on four strings.
 - One run a day keeps your daily streak going.

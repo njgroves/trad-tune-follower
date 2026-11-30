@@ -40,6 +40,8 @@
       }
     });
     cur = 0; wrongCount = 0;
+    // Only listen for notes up to an octave above this tune's highest note.
+    listener.noteOpts = { hi: Math.max(...notes.map(n => n.midi)) + 12 };
     $('meta').textContent = tune.meta;
     $('tip').textContent = tune.tip;
     $('bpm').value = bpm();

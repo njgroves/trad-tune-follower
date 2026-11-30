@@ -43,7 +43,9 @@ for (const tune of T.TUNES) {
       barStart += bar.slots * slotDur;
     }
     const audio = renderTune(notes, SR, { seed: bpm });
-    const L = new P.NoteListener();
+    // Like the app: only consider notes up to an octave above the tune's highest note.
+    const top = Math.max(...notes.map(n => n.midi));
+    const L = new P.NoteListener({ noteOpts: { hi: top + 12 } });
     const heard = [];
     const padded = new Float32Array(WIN + audio.length); padded.set(audio, WIN);
     for (let i = 0; i + WIN < padded.length; i += HOP) {
