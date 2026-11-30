@@ -36,7 +36,14 @@
     // Tier 2: more polkas, slides, first jigs
     ...three('ballydesmond', 60, 80, 100, 'mussels-session'),
     ...three('denismurphy', 45, 60, 80, 'ballydesmond-session'),
-    ...three('kesh', 40, 55, 80, 'denismurphy-session'),
+    // Tier 3: jigs
+    ...three('washerwoman', 40, 55, 80, 'denismurphy-session'),
+    ...three('quaker', 40, 55, 80, 'washerwoman-session'),
+    ...three('haste', 40, 55, 80, 'quaker-session'),
+    ...three('ocean', 40, 55, 80, 'haste-session'),
+    ...three('blarney', 40, 55, 80, 'ocean-session'),
+    ...three('swallowtail', 40, 55, 80, 'blarney-session'),
+    ...three('kesh', 40, 55, 80, 'swallowtail-session'),
     // Tier 4: hornpipes and first reels
     L('silver', 'Warm-up', 'A part, slow', 1, 50, 'kesh-session'),
     L('silver', 'High B part', 'B part, slow: frets 5 and 7', 2, 50, 'silver-warm-up'),

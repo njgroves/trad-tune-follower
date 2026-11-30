@@ -38,8 +38,9 @@ you haven't beaten.
 - Grades: S is 95% accuracy or more, A is 85%, B is 70%, C is 50%.
 - A B or better unlocks the next level. Each tune's Session level unlocks the next tune. The ladder
   so far: The Kettle's On → John Ryan's Polka → Egan's Polka → Maggie in the Woods → Britches Full of
-  Stitches, and separately Mussels in the Corner → Ballydesmond Polka → Denis Murphy's Slide → the Kesh
-  Jig → The Silver Spear → Drowsy Maggie → **The Mason's Apron** (the final boss). More tunes are being
+  Stitches, and separately Mussels in the Corner → Ballydesmond Polka → Denis Murphy's Slide → the jigs
+  (Irish Washerwoman, Merrily Kiss the Quaker, Haste to the Wedding, Out on the Ocean, Blarney
+  Pilgrim, Swallowtail) → the Kesh Jig → The Silver Spear → Drowsy Maggie → **The Mason's Apron** (the final boss). More tunes are being
   added in batches, aiming for about 28. The Apron has two short B part drills, each played four times,
   before you take on the whole tune.
 - **The Kettle's On** is an original polka written for this app. It's the easiest tune in the game:
@@ -127,6 +128,9 @@ Bars are counted from 0. Then run `python3 build.py` to rebuild the single file.
 - The six batch-1 tunes (John Ryan's, Egan's, Maggie in the Woods, Britches, Ballydesmond,
   Denis Murphy's) at 60, 90 and 120 bpm: every pick heard once, 98–100% judged right
   (John Ryan's at 60 bpm was 143 of 146).
+- The six batch-2 jigs at 60, 90 and 120 bpm: every pick heard once, 98–100% judged right
+  (Merrily Kiss the Quaker at 120 bpm was 231 of 236; the slips are low open strings mistaken
+  for one of their overtones).
 - 16 of 17 deliberate wrong notes (1 or 2 frets off) caught.
 - End to end in Chrome with the fake guitar audio fed in as the microphone: Mussels in the Corner 116/116
   notes followed; Kesh Jig 179/180, with one note the app skipped and then carried on.

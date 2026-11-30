@@ -517,6 +517,62 @@ L:1/8
 K:D
 B|A2D FED F2A A2f|g2e f2d e2d Bcd|A2D FED F2A A2f|a2f efe d3 d2:|
 A|d2e f3 gfe f3|gfe f2d e2d B2c|d2e f3 gfe f2g|a2f efe d3 d2:|`
+    },
+    {
+      id: 'washerwoman', name: 'The Irish Washerwoman', meta: 'Irish jig · key of G · 6/8', bpm: 50,
+      tip: 'Probably the best-known jig in the world. Lots of "B-G-G D-G-G": keep the down-up-down picking even.',
+      abc: `M:6/8
+L:1/8
+K:G
+d/c/|"G"BGG DGG|BGB dcB|"D"cAA EAA|cAc edc|"G"BGG DGG|BGB dcB|"D"cBc Adc|"G"BGG G2:|
+|:d|"G"gfg GBd|gfg bag|"D"fdd Add|fdf agf|"C"egg "G"dgg|"C"cgg "G"Bgg|"D"cBc Adc|"G"BGG G2:|`
+    },
+    {
+      id: 'quaker', name: 'Merrily Kiss the Quaker', meta: 'Irish jig · key of G · 6/8 · three parts', bpm: 50,
+      tip: 'Three short parts, each with a first and second ending. The third part climbs to the high G on the high e string (3rd fret).',
+      abc: `M:6/8
+L:1/8
+K:G
+GAB D2B|c2A BGE|GAB DEG|A3 AGE|GAB D2B|c2A BGE|GAB D2E|1 G3 G2D:|2 G3 G2A||
+|:BGG AGG|BGG AGE|GAB DEG|A3 AGA|BGG AGG|BGG AGE|GAB D2E|1 G3 G2A:|2 G3 GBd||
+|:g3 aga|bge dBd|g3 gab|a3 agf|g2g faf|ege dBA|GAB D2E|1 G3 GBd:|2 G3 G2D||`
+    },
+    {
+      id: 'haste', name: 'Haste to the Wedding', meta: 'Irish jig · key of D · 6/8', bpm: 50,
+      tip: 'A wedding favourite. The B part bounces on the high A (5th fret, high e string), so keep your hand ready up there.',
+      abc: `M:6/8
+L:1/8
+K:D
+A|"D"AFA Agf|"G"ede "D"fdB|AFA AFD|"A"EFE E2A|"D"AFA Agf|"G"ede "D"fdB|A2g "A"faf|"D"ded d2:|
+|:a|"D"afa afa|"G"bgb bgb|"D"afa agf|"A"gfg efg|"D"a3 f3|"G"ede "D"fdB|A2g "A"faf|"D"ded d2:|`
+    },
+    {
+      id: 'ocean', name: 'Out on the Ocean', meta: 'Irish jig · key of G · 6/8', bpm: 50,
+      tip: 'A flowing session jig (O\'Neill\'s setting, no. 68). The B part sits around E and D on the B and high e strings; let the notes run together.',
+      abc: `M:6/8
+L:1/8
+K:G
+e|dcB BAG|BdB A2B|GED G2A|BAB GED|dcB BAG|BdB A2B|GED G2A|BGG G2:|
+|:d|efe edB|efe fdB|ded dBd|gfe dBA|GFG AGA|BcB B2A|GED G2A|BGG G2:|`
+    },
+    {
+      id: 'blarney', name: 'The Blarney Pilgrim', meta: 'Irish jig · key of G · 6/8 · three parts', bpm: 50,
+      tip: 'Three parts (O\'Neill\'s setting, no. 291). The low D on the open D string is home; the third part jumps between it and the higher strings.',
+      abc: `M:6/8
+L:1/8
+K:G
+|:DED DEG|A2G ABc|BAG AGE|GEA GED|DED DEG|A2G ABc|BAG AGE|GED D3:|
+|:ded dBG|AGA BGE|ded dBG|AGA G3|g2e dBG|AGA BGE|B2G AGE|GAG G3:|
+|:A2D B2D|A2D ABc|BAG AGE|GEA GED|A2D B2D|A2D ABc|BAG AGE|GED D3:|`
+    },
+    {
+      id: 'swallowtail', name: 'The Swallowtail Jig', meta: 'Irish jig · E dorian · 6/8', bpm: 50,
+      tip: 'A minor-sounding jig built on the open low E. Strong and driving; the B part climbs to E on the high e string.',
+      abc: `M:6/8
+L:1/8
+K:Edor
+E/F/|"Em"GEE BEE|GEE BAG|"D"FDD ADD|dcd AGF|"Em"GEE BEE|GEE B2c|"D"dcd AGF|"Em"GEE E2:|
+|:B|"Em"Bcd e2f|e2f edB|Bcd e2f|edB "D"d2B|"Em"Bcd e2f|e2f edB|"D"dcd AGF|"Em"GEE E2:|`
     }
   ];
 
@@ -540,7 +596,7 @@ A|d2e f3 gfe f3|gfe f2d e2d B2c|d2e f3 gfe f2g|a2f efe d3 d2:|`
   // ABC tunes: abc.js reads the notes, endings and repeats, and fills in chords.
   ABC_TUNES.forEach(def => TUNES.push(ABC.tuneFromABC(def)));
   // Easiest first in menus.
-  const LADDER = ['kettle', 'johnryans', 'egans', 'maggie', 'britches', 'mussels', 'ballydesmond', 'denismurphy', 'kesh', 'silver', 'drowsy', 'apron'];
+  const LADDER = ['kettle', 'johnryans', 'egans', 'maggie', 'britches', 'mussels', 'ballydesmond', 'denismurphy', 'washerwoman', 'quaker', 'haste', 'ocean', 'blarney', 'swallowtail', 'kesh', 'silver', 'drowsy', 'apron'];
   TUNES.sort((a, b) => (LADDER.indexOf(a.id) + 1 || 99) - (LADDER.indexOf(b.id) + 1 || 99));
 
   const api = { TUNES, parseTab, OPEN };
