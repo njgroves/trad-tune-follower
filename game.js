@@ -17,24 +17,37 @@
   // The ladder, easiest first. Each tune's Warm-up unlocks once you've cleared
   // the previous tune's Session. repeat = play the chunk that many times (for short drills).
   const L = (tune, name, desc, part, bpm, needs, extra = {}) => Object.assign({ id: `${tune}-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`, tune, name, desc, part, bpm, needs }, extra);
+  // A standard three-step ladder for one tune: A part slow, whole tune steady, whole tune fast.
+  // Part numbers: 0 = whole tune, 1 = A part, 2 = B part.
+  const three = (tune, slow, steady, fast, needs) => [
+    L(tune, 'Warm-up', 'A part, slow', 1, slow, needs),
+    L(tune, 'Session', 'Whole tune, steady', 0, steady, `${tune}-warm-up`),
+    L(tune, 'Full tilt', 'Whole tune, up to speed', 0, fast, `${tune}-session`)
+  ];
   const LEVELS = [
-    L('kettle', 'Warm-up', 'A part, slow', 1, 60, null),
-    L('kettle', 'Session', 'Whole tune, steady', 0, 80, 'kettle-warm-up'),
-    L('kettle', 'Full tilt', 'Whole tune, dance speed', 0, 100, 'kettle-session'),
-    L('mussels', 'Warm-up', 'A part, slow', 1, 50, null),
-    L('mussels', 'Session', 'Whole tune, steady', 0, 65, 'mussels-warm-up'),
-    L('mussels', 'Full tilt', 'Whole tune, plan target', 0, 80, 'mussels-session'),
-    L('kesh', 'Warm-up', 'A part, slow', 1, 40, 'mussels-session'),
-    L('kesh', 'Session', 'Whole tune, steady', 0, 55, 'kesh-warm-up'),
-    L('kesh', 'Full tilt', 'Whole tune, plan target', 0, 80, 'kesh-session'),
+    // Tier 1: starter polkas
+    ...three('kettle', 60, 80, 100, null),
+    ...three('johnryans', 60, 80, 100, 'kettle-session'),
+    ...three('egans', 60, 80, 100, 'johnryans-session'),
+    ...three('maggie', 60, 80, 100, 'egans-session'),
+    ...three('britches', 60, 80, 100, 'maggie-session'),
+    // Mussels is always open: it's week 1 of your practice plan.
+    ...three('mussels', 50, 65, 80, null),
+    // Tier 2: more polkas, slides, first jigs
+    ...three('ballydesmond', 60, 80, 100, 'mussels-session'),
+    ...three('denismurphy', 45, 60, 80, 'ballydesmond-session'),
+    ...three('kesh', 40, 55, 80, 'denismurphy-session'),
+    // Tier 4: hornpipes and first reels
     L('silver', 'Warm-up', 'A part, slow', 1, 50, 'kesh-session'),
     L('silver', 'High B part', 'B part, slow: frets 5 and 7', 2, 50, 'silver-warm-up'),
     L('silver', 'Session', 'Whole tune, steady', 0, 65, 'silver-high-b-part'),
     L('silver', 'Full tilt', 'Whole tune, plan target', 0, 80, 'silver-session'),
+    // Tier 5: reels
     L('drowsy', 'Warm-up', 'A part, slow', 1, 50, 'silver-session'),
     L('drowsy', 'B part', 'B part, slow', 2, 50, 'drowsy-warm-up'),
     L('drowsy', 'Session', 'Whole tune, steady', 0, 65, 'drowsy-b-part'),
     L('drowsy', 'Full tilt', 'Whole tune, quick', 0, 85, 'drowsy-session'),
+    // The final boss
     L('apron', 'Warm-up', 'A part, slow', 1, 50, 'drowsy-session'),
     L('apron', 'Drill 1', 'B part bars 1–2, four times', 3, 45, 'apron-warm-up', { repeat: 4 }),
     L('apron', 'Drill 2', 'B part bars 3–4, four times', 4, 45, 'apron-drill-1', { repeat: 4 }),

@@ -36,9 +36,11 @@ you haven't beaten.
 - **Perfect** (within 70 ms) is worth 100 and **Good** is worth 50. Every 10
   notes in a row raise the multiplier, up to ×4. A miss resets it.
 - Grades: S is 95% accuracy or more, A is 85%, B is 70%, C is 50%.
-- A B or better unlocks the next level. The ladder runs The Kettle's On → Mussels in the Corner →
-  the Kesh Jig → The Silver Spear → Drowsy Maggie → **The Mason's Apron** (the final boss). Each tune's
-  Session level unlocks the next tune. The Apron has two short B part drills, each played four times,
+- A B or better unlocks the next level. Each tune's Session level unlocks the next tune. The ladder
+  so far: The Kettle's On → John Ryan's Polka → Egan's Polka → Maggie in the Woods → Britches Full of
+  Stitches, and separately Mussels in the Corner → Ballydesmond Polka → Denis Murphy's Slide → the Kesh
+  Jig → The Silver Spear → Drowsy Maggie → **The Mason's Apron** (the final boss). More tunes are being
+  added in batches, aiming for about 28. The Apron has two short B part drills, each played four times,
   before you take on the whole tune.
 - **The Kettle's On** is an original polka written for this app. It's the easiest tune in the game:
   all first position, frets 0 to 4 on four strings.
@@ -80,6 +82,7 @@ If the band is louder at the mic than your guitar, notes start getting missed, s
 | `band.js` | The backing band: bodhrán, chord pad and bass, fiddle, crowd and metronome, all synthesised with Web Audio. |
 | `game.js` + `game.html` | The game. Levels and unlocks, the highway (a canvas redrawn every frame), scoring, grades and the daily streak. |
 | `index.html` | Layout and styles. It loads the three scripts. |
+| `abc.js` | Reads ABC notation (the text format most trad tune sites use) and turns it into the same note list as tab, with fret positions, repeats, endings and chords. |
 | `build.py` | Glues each page into a single file: `trad-tune-follower.html` and `kitchen-party-game.html`. |
 | `test/` | `node test/test.js` checks the note detection on fake guitar audio. |
 
@@ -106,7 +109,12 @@ If the band is louder at the mic than your guitar, notes start getting missed, s
 
 ## Adding a tune
 
-Add an entry to `TUNES` in `tunes.js`. Paste the tab (6 lines per system, 3
+**From ABC (easiest):** add an entry to `ABC_TUNES` in `tunes.js` with an `id` and the ABC text
+(from thesession.org, say), then add the id to `LADDER`. `abc.js` turns the ABC into notes on the
+guitar (lowest fret, an octave down like guitar tab), works out the repeats and endings, and builds
+the practice parts. If the ABC has no chords, it picks simple ones (I, IV, V and friends) for the band.
+
+**From tab:** add an entry to `TUNES` in `tunes.js`. Paste the tab (6 lines per system, 3
 characters per eighth note), set the time signature with `beatsPerBar` and
 `slotsPerBeat`, and list the play order as `[label, firstBar, lastBar]` chunks.
 Bars are counted from 0. Then run `python3 build.py` to rebuild the single file.
@@ -116,6 +124,9 @@ Bars are counted from 0. Then run `python3 build.py` to rebuild the single file.
 - Every note from low E to the 12th fret on the high e is identified.
 - Both tunes played in full at 60, 90 and 120 bpm, with strings left ringing:
   every pick heard exactly once, 887 of 888 judged right.
+- The six batch-1 tunes (John Ryan's, Egan's, Maggie in the Woods, Britches, Ballydesmond,
+  Denis Murphy's) at 60, 90 and 120 bpm: every pick heard once, 98–100% judged right
+  (John Ryan's at 60 bpm was 143 of 146).
 - 16 of 17 deliberate wrong notes (1 or 2 frets off) caught.
 - End to end in Chrome with the fake guitar audio fed in as the microphone: Mussels in the Corner 116/116
   notes followed; Kesh Jig 179/180, with one note the app skipped and then carried on.

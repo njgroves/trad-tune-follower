@@ -460,9 +460,71 @@ E|------------------------|------------------------|`
     }
   ];
 
+
+  // ---- Tunes written in ABC notation (see abc.js). Sources: The Session /
+  // folktunefinder.com transcriptions of the standard settings.
+  const ABC_TUNES = [
+    {
+      id: 'johnryans', name: "John Ryan's Polka", meta: 'Irish polka · key of D · 2/4', bpm: 70,
+      tip: 'A sliding-door classic. Mostly B and high e strings; the quick pairs of notes are sixteenths, so pick down-up lightly.',
+      abc: `M:2/4
+L:1/8
+K:D
+dd B/c/d/B/|AF AF|dd B/c/d/B/|AF ED|dd B/c/d/B/|AF Ad/e/|fd ec|1d2 d2:|2d2 d>e|
+|:fd de/f/|gf ed/e/|fd Ad|fd/f/ a>g|fd de/f/|gf ed/e/|fd ec|1d2 d>e:|2d2 d2|]`
+    },
+    {
+      id: 'egans', name: "Egan's Polka", meta: 'Irish polka · key of D · 2/4', bpm: 70,
+      tip: 'Also called the Kerry Polka. Simple shapes on the B and e strings with a long note to land on each phrase.',
+      abc: `M:2/4
+L:1/16
+K:D
+|:f2A2 B2A2|f2A2 B2A2|d4 e3f|e2d2 B2A2|f2A2 B2A2|f2A2 B2A2|d4 e3f|e2d2 d4:|
+|:f2a2 f2e2|e2d2 B2A2|d4 e3f|e2d2 B2A2|f2a2 f2e2|e2d2 B2A2|d4 e3f|e2d2 d4:|`
+    },
+    {
+      id: 'maggie', name: 'Maggie in the Woods', meta: 'Irish polka · key of G · 2/4', bpm: 70,
+      tip: 'Bouncy and singable. Watch the little runs of four quick notes; keep the down-up picking going through them.',
+      abc: `M:2/4
+L:1/16
+K:G
+BA|G2D2 G2A2|B2e2 efge|d2B2 BAGA|B2A2 AcBA|G2D2 G2A2|B2e2 efge|d2B2 A2BA|G4 G2:|
+d2|g3f e2d2|e2f2 g3e|d2B2 BAGA|B2A2 A3d|g3f e2d2|e2f2 g3e|d2B2 A2B2|G4 G2:|`
+    },
+    {
+      id: 'britches', name: 'Britches Full of Stitches', meta: 'Irish polka · key of A · 2/4', bpm: 70,
+      tip: 'The ">" in the ABC means a dotted rhythm: long-short, like a skip. Lean on the first note of each pair.',
+      abc: `M:2/4
+L:1/8
+K:A
+A>B cA|BA cA|A>B cA|BA FE|A>B cA|BA ce|A>B AF|FE E2:|
+|:e>f ec|BA Bc|e>f ec|BA F2|e>f ec|BA Bc|A>B AF|FE E2:|`
+    },
+    {
+      id: 'ballydesmond', name: 'Ballydesmond Polka', meta: 'Irish polka · A dorian · 2/4', bpm: 70,
+      tip: 'A minor-sounding polka. The B part climbs to the 5th fret on the high e; slide your hand up for it.',
+      abc: `M:2/4
+L:1/16
+K:Ador
+"Am"E2A2 A3B|c2d2 e2g2|"G"G4 G3A|G2E2 E2D2|"Am"E2A2 A3B|c2d2 e2g2|"G"g2e2 d2B2|"Am"B2A2 A4:|
+|:"Am"a3g a2b2|a2g2 e2f2|"G"g3f g2a2|g2e2 e2d2|"Am"e2a2 a3b|a2g2 e2f2|"G"g2e2 d2B2|"Am"B2A2 A4:|`
+    },
+    {
+      id: 'denismurphy', name: "Denis Murphy's Slide", meta: 'Irish slide · key of D · 12/8', bpm: 50,
+      tip: 'A slide is a fast jig with four beats to the bar: "long-short, long-short". Pick down-up-down on each group of three.',
+      abc: `M:12/8
+L:1/8
+K:D
+B|A2D FED F2A A2f|g2e f2d e2d Bcd|A2D FED F2A A2f|a2f efe d3 d2:|
+A|d2e f3 gfe f3|gfe f2d e2d B2c|d2e f3 gfe f2g|a2f efe d3 d2:|`
+    }
+  ];
+
   // Read each tab, then make every bar fit the time signature: apply any
   // hand-written rhythm, and otherwise squeeze or stretch odd-width bars.
+  const ABC = typeof module !== 'undefined' && module.exports ? require('./abc.js') : root.TradABC;
   TUNES.forEach(t => {
+    if (t.abc) return;
     const want = t.beatsPerBar * t.slotsPerBeat;
     t.bars = parseTab(t.tab);
     t.bars.forEach((b, i) => {
@@ -474,6 +536,12 @@ E|------------------------|------------------------|`
       b.notes.forEach((n, k) => { n.len = (k + 1 < b.notes.length ? b.notes[k + 1].slot : want) - n.slot; });
     });
   });
+
+  // ABC tunes: abc.js reads the notes, endings and repeats, and fills in chords.
+  ABC_TUNES.forEach(def => TUNES.push(ABC.tuneFromABC(def)));
+  // Easiest first in menus.
+  const LADDER = ['kettle', 'johnryans', 'egans', 'maggie', 'britches', 'mussels', 'ballydesmond', 'denismurphy', 'kesh', 'silver', 'drowsy', 'apron'];
+  TUNES.sort((a, b) => (LADDER.indexOf(a.id) + 1 || 99) - (LADDER.indexOf(b.id) + 1 || 99));
 
   const api = { TUNES, parseTab, OPEN };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
