@@ -38,6 +38,8 @@ you haven't beaten.
 - Grades: S is 95% accuracy or more, A is 85%, B is 70%, C is 50%.
 - A B or better unlocks the next level: Warm-up → Session → Full tilt.
   Clearing Mussels: Session unlocks the Kesh Jig.
+- **The Kettle's On** is an original polka written for this app. It's the easiest tune in the game:
+  all first position, frets 0 to 4 on four strings.
 - One run a day keeps your daily streak going.
 - Keys: **Space** starts or plays again, **R** restarts, **Enter** goes to the next level, **Esc** goes back to levels.
 

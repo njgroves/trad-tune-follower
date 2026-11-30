@@ -15,6 +15,9 @@
   // ---- Levels. part = index into the tune's practice list (0 = whole tune, 1 = A part).
   // needs = the level you must clear (grade B or better) to unlock this one.
   const LEVELS = [
+    { id: 'kettle-1', tune: 'kettle', name: 'Warm-up', desc: 'A part, slow', part: 1, bpm: 60, needs: null },
+    { id: 'kettle-2', tune: 'kettle', name: 'Session', desc: 'Whole tune, steady', part: 0, bpm: 80, needs: 'kettle-1' },
+    { id: 'kettle-3', tune: 'kettle', name: 'Full tilt', desc: 'Whole tune, dance speed', part: 0, bpm: 100, needs: 'kettle-2' },
     { id: 'mussels-1', tune: 'mussels', name: 'Warm-up', desc: 'A part, slow', part: 1, bpm: 50, needs: null },
     { id: 'mussels-2', tune: 'mussels', name: 'Session', desc: 'Whole tune, steady', part: 0, bpm: 65, needs: 'mussels-1' },
     { id: 'mussels-3', tune: 'mussels', name: 'Full tilt', desc: 'Whole tune, target speed', part: 0, bpm: 80, needs: 'mussels-2' },
