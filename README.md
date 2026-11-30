@@ -1,0 +1,97 @@
+# Trad tune follower
+
+A practice page that listens to your guitar through the microphone and follows
+along in the tab. The next note lights up orange, turns green when you play it,
+and the page tells you what it heard when you miss.
+
+## Using it
+
+- **Easiest:** download `trad-tune-follower.html` and double-click it. It opens in
+  Chrome or Edge, and they ask for the microphone the first time.
+- **On a phone:** the page has to be served from an `https://` address, because
+  phones only give the microphone to secure pages. GitHub Pages does this for free.
+
+Modes:
+
+- **Follow me** waits for you. Take it as slowly as you like.
+- **Play in time** counts you in with a metronome and moves at the tempo. You
+  get a score, your average timing, and a count of clean runs in a row. After
+  three clean runs it offers +5 bpm, the same rule as your practice plan.
+- **Hear it** plays the selected part so you know how it should sound.
+- Pick a **part** (A, B, or a 4-bar phrase) from the menu, and tick **Loop** to repeat it.
+- Tap any note in the tab to start from there.
+
+Tips: tune up first (the "What I hear" panel works as a tuner). Put the phone or
+laptop within a metre of the soundhole. If soft notes get missed, move
+**Pick sensitivity** left in Settings.
+
+## Kitchen Party (the game)
+
+Download `kitchen-party-game.html` and double-click it, or use the link at the
+top of practice mode. Pick a level, or press **Space** to start the next one
+you haven't beaten.
+
+- The six strings are lanes, with the high e on top, just like the tab. Fret
+  numbers slide in from the right. Play each one as it crosses the brass line.
+- **Perfect** (within 70 ms) is worth 100 and **Good** is worth 50. Every 10
+  notes in a row raise the multiplier, up to ×4. A miss resets it.
+- Grades: S is 95% accuracy or more, A is 85%, B is 70%, C is 50%.
+- A B or better unlocks the next level: Warm-up → Session → Full tilt.
+  Clearing Mussels: Session unlocks the Kesh Jig.
+- One run a day keeps your daily streak going.
+- Keys: **Space** starts or plays again, **R** restarts, **Enter** goes to the next level, **Esc** goes back to levels.
+
+The metronome clicks are pitched very high (3,100–3,600 Hz), far above any note in these
+tunes, so the laptop mic hearing its own speakers can't score fake hits.
+
+## How the code is laid out
+
+| File | What it does |
+|---|---|
+| `pitch.js` | Hearing notes. `detectPitch` is the tuner (YIN method). `bestNote` works out which note a pick added, even with other strings ringing. `NoteListener` spots each pick and turns it into a "you played X" event. |
+| `tunes.js` | The tunes as plain tab text (copied from your plan), plus `parseTab`, which reads tab into a list of notes with timings. |
+| `app.js` | The screen and the following logic: drawing the tab and fretboard, the microphone, Follow me, Play in time, Hear it, and scoring. |
+| `game.js` + `game.html` | The game. Levels and unlocks, the highway (a canvas redrawn every frame), scoring, grades and the daily streak. |
+| `index.html` | Layout and styles. It loads the three scripts. |
+| `build.py` | Glues each page into a single file: `trad-tune-follower.html` and `kitchen-party-game.html`. |
+| `test/` | `node test/test.js` checks the note detection on fake guitar audio. |
+
+### How hearing a note works, in plain terms
+
+1. **Spot the pick.** Every 16 ms the app looks at the last third of a second
+   of sound. It splits that into 5 ms blocks and measures how jagged each
+   block is. A pick hitting a string makes a sudden jagged burst. When a block
+   is much more jagged than the blocks just before it, that's a new note.
+2. **Find what's new.** Open strings keep ringing, which confuses an ordinary
+   tuner. So the app measures the sound for 64 ms just before the pick and
+   64 ms just after it, and looks at what got louder.
+3. **Match a fingerprint.** A string playing A (220 Hz) also sounds 440, 660,
+   880 Hz and so on. These are its harmonics. For every note on the guitar, the
+   app adds up how much its first six harmonics grew. The best total wins.
+4. **Octave check.** A note's harmonics include those of the note an octave
+   higher, so "an octave too high" is the classic mistake. If the winner is F,
+   the app checks F/2, F/3 and F/4 for sound at their extra harmonics, and
+   picks the lower note if it finds some.
+5. **Judge it.** It counts as right if the expected note won, won an octave
+   off, or came a close second (80% of the winner). In Follow me, if you play
+   the note *after* the expected one, the app marks the skipped note red and
+   carries on, so it can't get stuck out of step with you.
+
+## Adding a tune
+
+Add an entry to `TUNES` in `tunes.js`. Paste the tab (6 lines per system, 3
+characters per eighth note), set the time signature with `beatsPerBar` and
+`slotsPerBeat`, and list the play order as `[label, firstBar, lastBar]` chunks.
+Bars are counted from 0. Then run `python3 build.py` to rebuild the single file.
+
+## Test results (fake guitar audio)
+
+- Every note from low E to the 12th fret on the high e is identified.
+- Both tunes played in full at 60, 90 and 120 bpm, with strings left ringing:
+  every pick heard exactly once, 887 of 888 judged right.
+- 16 of 17 deliberate wrong notes (1 or 2 frets off) caught.
+- End to end in Chrome with the fake guitar audio fed in as the microphone: Mussels in the Corner 116/116
+  notes followed; Kesh Jig 179/180, with one note the app skipped and then carried on.
+
+Real guitars, rooms and microphones differ from the fake audio, so expect to
+adjust Pick sensitivity and Mic delay in Settings.

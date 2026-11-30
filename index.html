@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trad Tune Follower</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE practice partner beside the guitar: calm, big, readable at arm's length
+   IDEA a lit-up fretboard that shows the next note, over a tab that fills in as you play
+   PICTURE the "play this next" fretboard, large, at the top
+   COLOUR rosewood band, maple ground, sunburst orange for "now", green for played, brick red for misses
+   TYPE Archivo 800 display + Source Sans 3 (same as the practice plan)
+   LAYOUT controls row, then now-panel (fretboard + what you played), then the tab, then settings */
+:root{color-scheme:light dark;--bg:light-dark(#fbf6ee,#17110d);--ink:light-dark(#22160f,#f3e9dc);--soft:light-dark(#6b5647,#bfae9c);
+  --card:light-dark(#ffffff,#22190f);--line:light-dark(#e6d9c6,#3a2b1e);--wood:#3a2216;--acc:#e8781a;--hit:light-dark(#2f7d4f,#5cc489);--miss:light-dark(#b8442c,#ef7a5e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,system-ui,sans-serif;letter-spacing:-.02em;line-height:1.05;margin:0}
+h1{font-size:clamp(26px,4vw,40px);font-weight:800}
+h2{font-size:22px;font-weight:800;margin-bottom:8px}
+.band{padding:clamp(16px,3vw,32px) max(4vw,14px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--wood);color:#f6ebdd}
+header .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between}
+header p{margin:4px 0 0;color:#d8c6b2;font-size:15px}
+.pickers{display:flex;flex-wrap:wrap;gap:10px}
+select,button,input[type=number]{font:600 16px "Source Sans 3",sans-serif;min-height:44px;border-radius:8px}
+select{padding:0 10px;border:1px solid #8a6a52;background:#2a170e;color:#f6ebdd}
+button{padding:0 16px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--acc)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.go{background:var(--acc);border-color:var(--acc);color:#22160f}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.bar-row{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.seg{display:inline-flex}.seg button{border-radius:0}.seg button:first-child{border-radius:8px 0 0 8px}.seg button:last-child{border-radius:0 8px 8px 0}
+.tempo{display:flex;align-items:center;gap:6px}
+.tempo input{width:4.2em;text-align:center;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.tempo button{padding:0 12px}
+label.chk{display:flex;gap:8px;align-items:center;min-height:44px}
+label.chk input{width:20px;height:20px;accent-color:var(--acc)}
+.now{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px;margin-top:16px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.big{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px}
+.big b{font:800 clamp(30px,5vw,46px)/1 Archivo,sans-serif}
+.big span{font-size:18px;color:var(--soft)}
+.fb{width:100%;height:auto;display:block;margin-top:10px}
+.nextup{margin-top:8px;font-size:15px;color:var(--soft)}
+.nextup b{color:var(--ink)}
+.heard b{font:800 clamp(28px,4vw,40px)/1 Archivo,sans-serif;display:block;min-height:1em}
+.heard.ok b{color:var(--hit)}.heard.bad b{color:var(--miss)}
+.msg{min-height:1.5em;margin:6px 0 10px;font-weight:600}
+.meter{height:10px;border-radius:5px;background:var(--line);overflow:hidden;position:relative;margin:6px 0 12px}
+.meter i{position:absolute;inset:0 auto 0 0;background:var(--soft);width:0}
+.cents{height:26px;position:relative;border-bottom:2px solid var(--line);margin:6px 0 2px}
+.cents::after{content:"";position:absolute;left:50%;top:4px;bottom:0;border-left:2px dashed var(--soft)}
+.cents i{position:absolute;bottom:0;left:50%;width:4px;height:22px;margin-left:-2px;border-radius:2px;background:var(--acc);transition:left .08s}
+.small{font-size:14px;color:var(--soft)}
+.result{margin-top:14px;padding:14px 16px;border-radius:12px;background:color-mix(in srgb,var(--acc) 14%,var(--card));display:none}
+.result.show{display:block}
+.result p{margin:4px 0}
+.tab{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px 0;margin-top:12px}
+.bar{position:relative;height:118px;padding:20px 0 14px;border-right:2px solid var(--soft)}
+.bar.first{border-left:2px solid var(--soft)}
+.bar .lines{position:absolute;inset:20px 0 14px}
+.bar .lines i{position:absolute;left:0;right:0;height:1px;background:var(--soft);opacity:.55}
+.bar .lab{position:absolute;top:0;left:6px;font-size:13px;font-weight:700;color:var(--acc);white-space:nowrap}
+.bar .num{position:absolute;bottom:-4px;left:4px;font-size:13px;color:var(--soft)}
+.nt{position:absolute;transform:translate(-50%,-50%);min-width:22px;height:22px;padding:0 4px;border-radius:11px;border:0;
+  background:var(--bg);color:var(--ink);font:700 14px/22px "Source Sans 3",sans-serif;text-align:center;cursor:pointer;min-height:0}
+.nt.cur{background:var(--acc);color:#22160f;box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 35%,transparent)}
+.nt.hit{background:var(--hit);color:#fff}
+.nt.miss{background:var(--miss);color:#fff}
+.nt.wrong{animation:shake .35s}
+@keyframes shake{25%{transform:translate(-62%,-50%)}75%{transform:translate(-38%,-50%)}}
+details{margin-top:16px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0 18px}
+summary{cursor:pointer;min-height:48px;display:flex;align-items:center;font-weight:700}
+details .in{padding-bottom:16px}
+details p{max-width:70ch;margin:0 0 10px}
+.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px 24px}
+.set label{display:block;font-weight:600}
+.set input[type=range]{width:100%;min-height:44px;accent-color:var(--acc)}
+.warn{background:color-mix(in srgb,var(--miss) 15%,var(--card));border:1px solid var(--miss);border-radius:10px;padding:10px 14px;margin-top:12px;display:none}
+.warn.show{display:block}
+@media(max-width:820px){
+  /* On a phone the "play this next" panel sticks to the top while the tab scrolls under it. */
+  .now{position:sticky;top:0;z-index:3;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:8px;background:var(--bg);padding:6px 0;margin-top:10px}
+  .panel{padding:10px 12px}.big b{font-size:22px}.big span{font-size:15px}.hide-sm{display:none}
+  .heard b{font-size:26px}.msg{font-size:14px;margin:4px 0}.nextup{font-size:13px;margin-top:4px}.fb{margin-top:6px}
+  .tab{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.nt.wrong{animation:none}.cents i{transition:none}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <div>
+      <h1>Trad tune follower</h1>
+      <p id="meta">Play along; the tab lights up as it hears you.</p>
+      <p><a href="game.html" id="gameLink" style="color:#f6ebdd">Play the game: Kitchen Party</a></p>
+    </div>
+    <div class="pickers">
+      <select id="tune" aria-label="Tune"></select>
+      <select id="part" aria-label="Which part to practise"></select>
+    </div>
+  </div>
+</header>
+
+<main class="band">
+  <div class="wrap">
+    <div class="bar-row">
+      <button class="go" id="mic" type="button">Start listening</button>
+      <div class="seg" role="group" aria-label="Mode">
+        <button type="button" id="mFollow" aria-pressed="true">Follow me</button><button type="button" id="mTempo" aria-pressed="false">Play in time</button>
+      </div>
+      <div class="tempo"><button type="button" id="slower" aria-label="5 bpm slower">−5</button><input type="number" id="bpm" min="30" max="200" step="1" aria-label="Tempo in beats per minute"><span>bpm</span><button type="button" id="faster" aria-label="5 bpm faster">+5</button></div>
+      <button type="button" id="listen">Hear it</button>
+      <button type="button" id="restart">Restart</button>
+      <label class="chk"><input type="checkbox" id="loop"> Loop</label>
+    </div>
+    <div class="warn" id="warn"></div>
+
+    <div class="now">
+      <section class="panel" aria-live="polite">
+        <div class="small" id="nowLabel">Play this next</div>
+        <div class="big"><b id="nowWhere">–</b><span id="nowNote"></span></div>
+        <svg class="fb" id="fb" viewBox="0 0 520 162" role="img" aria-label="Fretboard showing the next note"></svg>
+        <div class="nextup" id="nextup"></div>
+      </section>
+      <section class="panel">
+        <div class="small">What I hear</div>
+        <div class="heard" id="heard"><b id="heardNote">–</b></div>
+        <div class="msg" id="msg"></div>
+        <div class="hide-sm">
+          <div class="small">Tuning (centre line = in tune)</div>
+          <div class="cents"><i id="needle"></i></div>
+        </div>
+        <div class="small hide-sm">Mic level</div>
+        <div class="meter"><i id="level"></i></div>
+        <div class="small hide-sm" id="tip"></div>
+      </section>
+    </div>
+
+    <div class="result" id="result" aria-live="polite"></div>
+
+    <div class="tab" id="tab"></div>
+    <p class="small">Tap any note to start from there. Top line is the high e string, numbers are frets.</p>
+
+    <details>
+      <summary>Settings</summary>
+      <div class="in set">
+        <div><label for="sens">Pick sensitivity</label><input type="range" id="sens" min="1.2" max="3" step="0.1"><div class="small">Left catches softer picks; right ignores more background noise.</div></div>
+        <div><label for="lat">Mic delay correction: <span id="latV"></span> ms</label><input type="range" id="lat" min="0" max="300" step="10"><div class="small">For "Play in time". Raise it if every note shows as late, for example with Bluetooth.</div></div>
+        <div><label class="chk"><input type="checkbox" id="oct"> Accept the right note in another octave</label><label class="chk"><input type="checkbox" id="click"> Metronome in "Play in time"</label></div>
+      </div>
+    </details>
+
+    <details>
+      <summary>How it works</summary>
+      <div class="in">
+        <p><b>Hearing a note.</b> A plucked string repeats the same wave shape about a few hundred times a second, and that rate is the note's pitch. The "What I hear" tuner slides a copy of the sound along itself and finds the shift where the two line up best; that shift is one repeat, so it gives the frequency (the YIN method).</p>
+        <p><b>Hearing a new note while others ring.</b> On guitar, open strings keep ringing, which confuses a plain tuner. So the follower first spots the pick itself: a sudden burst of sharp, fast-changing sound. It then compares the sound just before the pick with the sound just after it and keeps only what got louder. Each note has a fingerprint of harmonics (110 Hz also sounds 220, 330, 440 Hz and so on), and the note whose fingerprint best matches the new sound wins.</p>
+        <p><b>Following.</b> In "Follow me" it waits for you: the next note lights orange and moves on only when you play it. In "Play in time" a metronome counts you in and the tab moves at the tempo; a note turns green if you play it within a short window around its beat, and red if the window passes.</p>
+        <p class="small">Everything runs in this page. No sound leaves your device.</p>
+      </div>
+    </details>
+  </div>
+</main>
+
+<script src="pitch.js"></script>
+<script src="tunes.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kitchen Party: the tune game</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE a game night in a Newfoundland kitchen: warm, lively, readable from where you sit with the guitar
+   IDEA the tab itself becomes a road: six strings run sideways across a rosewood board, notes slide into a brass nut
+   PICTURE the highway, full width, filling most of a laptop screen
+   COLOUR rosewood and lamp-black ground, brass hit line, one warm colour per string, cream text
+   TYPE Archivo 800 for numbers and grades + Source Sans 3
+   LAYOUT slim top bar, HUD row, highway, controls; levels screen as three cards per tune */
+:root{--bg:#160e0a;--ink:#f6ebdd;--soft:#bfae9c;--card:#241812;--line:#3d2b20;--brass:#e3b55a;--acc:#e8781a;--hit:#5cc489;--miss:#ef7a5e}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(ellipse at 50% -20%,#3a2216 0,var(--bg) 60%);color:var(--ink);font:17px/1.45 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,system-ui,sans-serif;letter-spacing:-.02em;line-height:1.05;margin:0}
+h1{font-size:26px;font-weight:800}
+h2{font-size:clamp(24px,3vw,34px);font-weight:800}
+h3{font-size:20px;font-weight:800}
+a{color:inherit;text-decoration-color:var(--acc);text-underline-offset:3px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px max(3vw,14px);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.top .r{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.flame{display:flex;align-items:center;gap:8px;font-weight:700}
+.flame svg{width:26px;height:30px}
+.flame b{font:800 22px Archivo,sans-serif}
+button{font:700 16px "Source Sans 3",sans-serif;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:hover:not(:disabled){border-color:var(--brass)}
+button:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+button.go{background:var(--acc);border-color:var(--acc);color:#1d120c}
+button:disabled{opacity:.45;cursor:not-allowed}
+kbd{font:700 13px ui-monospace,monospace;border:1px solid var(--soft);border-radius:4px;padding:0 5px;color:var(--soft)}
+main{padding:clamp(14px,2.5vw,28px) max(3vw,14px);max-width:1400px;margin:0 auto}
+.small{font-size:14px;color:var(--soft)}
+.warn{background:#3a1a12;border:1px solid var(--miss);border-radius:10px;padding:10px 14px;margin-bottom:14px;display:none}
+.warn.show{display:block}
+/* levels screen */
+.tunes{display:grid;gap:22px}
+.tune h2{margin-bottom:4px}
+.levels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:12px}
+.lvl{position:relative;text-align:left;padding:16px 18px;min-height:150px;border-radius:14px;background:var(--card);display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.lvl .n{font:800 22px Archivo,sans-serif}
+.lvl .d{color:var(--soft);font-weight:600;font-size:15px}
+.lvl .g{position:absolute;top:12px;right:16px;font:800 42px/1 Archivo,sans-serif;color:var(--brass)}
+.lvl .hs{margin-top:auto;font-size:15px;color:var(--soft)}
+.lvl.locked{opacity:.55}
+.lvl.locked .g{font-size:15px;color:var(--soft);font-family:"Source Sans 3",sans-serif;font-weight:700}
+/* play screen */
+#play{display:none}
+.hud{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.stat{background:var(--card);border-radius:12px;padding:8px 14px}
+.stat span{display:block;font-size:13px;color:var(--soft);font-weight:700}
+.stat b{font:800 clamp(22px,2.6vw,32px)/1.1 Archivo,sans-serif;white-space:nowrap}
+.stat.mult b{color:var(--brass)}
+.road{position:relative;height:clamp(300px,52vh,520px);border-radius:16px;overflow:hidden;background:#24140d;box-shadow:inset 0 0 0 1px var(--line)}
+.road canvas{position:absolute;inset:0;width:100%;height:100%}
+.banner{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;pointer-events:none}
+.banner b{font:800 clamp(40px,7vw,84px)/1 Archivo,sans-serif;color:var(--brass);text-shadow:0 4px 0 rgba(0,0,0,.4)}
+.prog{height:6px;background:var(--line);border-radius:3px;margin-top:10px;overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--brass)}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:12px}
+.meter{width:120px;height:8px;background:var(--line);border-radius:4px;overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:var(--soft)}
+/* results */
+.results{display:none;position:absolute;inset:clamp(10px,3vw,28px);overflow:auto;background:rgba(36,24,18,.97);border:1px solid var(--line);border-radius:16px;padding:20px 26px;grid-template-columns:auto minmax(0,1fr);gap:8px 32px;align-items:center;align-content:center}
+.results.show{display:grid}
+.results .grade{font:800 clamp(80px,12vw,140px)/.9 Archivo,sans-serif;color:var(--brass);grid-row:span 3}
+.results .row{display:flex;flex-wrap:wrap;gap:8px 24px}
+.results .row div b{font:800 24px Archivo,sans-serif;display:block}
+.results .row div span{font-size:13px;color:var(--soft);font-weight:700}
+.results .btns{display:flex;flex-wrap:wrap;gap:10px}
+.unlock{color:var(--hit);font-weight:700}
+details{margin-top:18px;background:var(--card);border-radius:12px;padding:0 18px}
+summary{cursor:pointer;min-height:48px;display:flex;align-items:center;font-weight:700}
+details .in{padding-bottom:16px}
+details p{max-width:72ch;margin:0 0 10px}
+.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px 24px}
+.set label{display:block;font-weight:600}
+.set input[type=range]{width:100%;min-height:44px;accent-color:var(--acc)}
+label.chk{display:flex;gap:8px;align-items:center;min-height:44px}
+label.chk input{width:20px;height:20px;accent-color:var(--acc)}
+@media(max-width:760px){.levels{grid-template-columns:minmax(0,1fr)}.hud{grid-template-columns:repeat(3,minmax(0,1fr))}.hud .stat:nth-child(n+4){display:none}.results{grid-template-columns:minmax(0,1fr)}.results .grade{grid-row:auto}}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>Kitchen Party</h1>
+  <div class="r">
+    <div class="flame" title="Days in a row with at least one run">
+      <svg viewBox="0 0 26 30" aria-hidden="true"><path d="M13 1c2 6 9 9 9 17a9 9 0 0 1-18 0c0-4 2-7 4-9 0 3 1 5 3 6-1-6 0-10 2-14z" fill="#e8781a"/><path d="M13 14c1 3 5 5 5 9a5 5 0 0 1-10 0c0-3 3-5 5-9z" fill="#f2b45a"/></svg>
+      <span><b id="dayStreak">0</b> day streak</span>
+    </div>
+    <span class="small" id="dayBest"></span>
+    <a href="index.html" id="practiceLink">Practice mode</a>
+  </div>
+</div>
+
+<main>
+  <div class="warn" id="warn"></div>
+
+  <section id="menu">
+    <p class="small" style="margin:0 0 16px">Pick a level. Get a B or better to unlock the next one. Your laptop's built-in microphone listens to the guitar, so no cable is needed. <kbd>Space</kbd> starts, <kbd>Esc</kbd> comes back here.</p>
+    <div class="tunes" id="tunes"></div>
+  </section>
+
+  <section id="play">
+    <div class="hud">
+      <div class="stat"><span>Score</span><b id="score">0</b></div>
+      <div class="stat mult"><span>Multiplier</span><b id="mult">×1</b></div>
+      <div class="stat"><span>Streak</span><b id="streak">0</b></div>
+      <div class="stat"><span>Accuracy</span><b id="acc">–</b></div>
+      <div class="stat"><span id="lvlTune">Level</span><b id="lvlName" style="font-size:20px">–</b></div>
+    </div>
+    <div class="road" id="road">
+      <canvas id="cv"></canvas>
+      <div class="banner" id="banner"></div>
+      <div class="results" id="results" aria-live="polite"></div>
+    </div>
+    <div class="prog"><i id="prog"></i></div>
+    <div class="ctl">
+      <button type="button" id="quit">Back to levels <kbd>Esc</kbd></button>
+      <button type="button" id="retry">Restart <kbd>R</kbd></button>
+      <span class="small">Mic</span><div class="meter"><i id="level"></i></div>
+      <span class="small" id="heard"></span>
+    </div>
+  </section>
+
+  <details>
+    <summary>Settings</summary>
+    <div class="in set">
+      <div><label for="sens">Pick sensitivity</label><input type="range" id="sens" min="1.2" max="3" step="0.1"><div class="small">Left catches softer picks; right ignores more background noise.</div></div>
+      <div><label for="lat">Mic delay correction: <span id="latV"></span> ms</label><input type="range" id="lat" min="0" max="300" step="10"><div class="small">If most notes show as "late" when they feel on time, raise this.</div></div>
+      <div><label class="chk"><input type="checkbox" id="oct"> Accept the right note in another octave</label><label class="chk"><input type="checkbox" id="click"> Metronome clicks</label></div>
+    </div>
+  </details>
+  <details>
+    <summary>How scoring works</summary>
+    <div class="in">
+      <p><b>Perfect</b> is within 70 ms of the beat and scores 100. <b>Good</b> is a little early or late and scores 50. If the note passes the line unplayed, it's a <b>Miss</b>.</p>
+      <p>Every 10 notes in a row raises the multiplier, up to ×4 at 30. A miss drops it back to ×1. Wrong notes don't cost points, but they don't count either.</p>
+      <p>The grade comes from accuracy, where a Perfect counts as 1 and a Good counts as ½: S is 95% or more, A is 85%, B is 70%, C is 50%, and D is below that.</p>
+      <p class="small">Laptop speakers and mic: the clicks are pitched very high so they can't be mistaken for guitar notes. Headphones still help if the room is noisy.</p>
+    </div>
+  </details>
+</main>
+
+<script src="pitch.js"></script>
+<script src="tunes.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
