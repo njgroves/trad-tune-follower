@@ -573,6 +573,52 @@ L:1/8
 K:Edor
 E/F/|"Em"GEE BEE|GEE BAG|"D"FDD ADD|dcd AGF|"Em"GEE BEE|GEE B2c|"D"dcd AGF|"Em"GEE E2:|
 |:B|"Em"Bcd e2f|e2f edB|Bcd e2f|edB "D"d2B|"Em"Bcd e2f|e2f edB|"D"dcd AGF|"Em"GEE E2:|`
+    },
+    {
+      id: 'morrisons', name: "Morrison's Jig", meta: 'Irish jig · E dorian · 6/8', bpm: 50,
+      tip: 'Hugely popular at sessions. The A part pulses on the open low E; the long B part (16 bars, played once) rings on the open high e.',
+      abc: `M:6/8
+L:1/8
+K:Edor
+|:"Em"E3 BEB|EBE "D"AFD|"Em"E3 BEB|"D"dcB AGF|"Em"E3 BEB|EBE "D"AFD|"G"G2G FGA|"D"dAG FED:|
+"Em"Bee fee|aee "D"fed|"Em"Bee fee|"D"fag fed|"Em"Bee fee|bee "D"fed|edc d2A|"B7"BAG F3|
+"Em"Bee fee|aee "D"fed|"Em"Bee fee|"D"faf def|"G"g2g gfe|def g2d|"D"edc d2A|"B7"BAG F3|]`
+    },
+    {
+      id: 'harvest', name: 'Harvest Home', meta: 'Irish hornpipe · key of D · 4/4', bpm: 55,
+      tip: 'A hornpipe: like a reel but slower and bouncier. Lots of jumping back to the open A string between melody notes, which makes a nice "drone" sound.',
+      abc: `M:C|
+L:1/8
+K:D
+|:AF|"D"DAFA DAFA|defe dcBA|"A"eAfA gAfA|(3efe (3dcB AGFE|"D"DAFA DAFA|defe dcBA|"A"eAfA gece|"D"d2f2 d2:|
+|:cd|"A"eA(3AAA fA(3AAA|gA(3AAA fA(3AAA|eAfA gAfA|(3efe (3dcB (3ABA (3GFE|"D"DAFA DAFA|defe dcBA|"A"eAfA gece|"D"d2f2 d2:|`
+    },
+    {
+      id: 'bluehill', name: 'The Boys of Bluehill', meta: 'Irish hornpipe · key of D · 4/4', bpm: 55,
+      tip: 'One of the first hornpipes everyone learns. Watch the quick triplet "B-c-d" in bar 2; pick it down-up-down.',
+      abc: `M:C|
+L:1/8
+K:D
+|:dB|"D"BAFA DAFA|"G"BA(3Bcd "A7"e2de|"D"fagf "A7"egfe|"D"dfed "G"BcdB|"D"BAFA DAFA|"G"BA(3Bcd "A7"e2de|"D"fagf "A7"egfe|"D"d2f2 d2:|
+|:fg|"D"afdf a2gf|"Em"efga "A7"b2ag|"D"fagf "A7"egfe|"D"dfed "G"BcdB|"D"BAFA DAFA|"G"BA(3Bcd "A7"e2de|"D"fagf "A7"egfe|"D"d2f2 d2:|`
+    },
+    {
+      id: 'soldiers', name: "Soldier's Joy", meta: 'Reel · key of D · 4/4', bpm: 60,
+      tip: 'One of the oldest tunes around, played everywhere from Newfoundland kitchens to Appalachian square dances. The A part rocks between A, F# and D.',
+      abc: `M:C|
+L:1/8
+K:D
+FG|"D"AFDF AFDF|A2d2 d2cB|AFDF AFDF|"A"G2E2 E2FG|"D"AFDF AFDF|A2d2 d2(3efg|fafd "A"egec|"D"d2d2 d2:|
+|:de|"D"f2fd fagf|"A"e2ec egfe|"D"f2fd fagf|"A"edcB A2de|"D"fdfd fagf|"A"ecec egfe|"D"fafd "A"egec|"D"d2d2 d2:|`
+    },
+    {
+      id: 'stannes', name: "St. Anne's Reel", meta: 'Reel · key of D · 4/4', bpm: 60,
+      tip: 'A French-Canadian favourite played all over Atlantic Canada. Smooth runs; the B part reaches up to B (7th fret on the high e).',
+      abc: `M:C|
+L:1/8
+K:D
+|:de|"D"f2fg fedB|A2F2 DFAF|"G"B2G2 DGBG|"A7"ABAG F2A2|"D"f2fg fedB|A2F2 DFAF|"G"BGBd "A7"cAce|"D"d2f2 d2:|
+|:ag|"D"f2fe defg|"G"a2g2 g2gf|"A7"efed cdeg|"D"b2a2 "A7"a2ag|"D"f2fe defg|"G"a2g2 "Em"g2gf|"A7"efed cdeg|"D"f2d2 d2:|`
     }
   ];
 
@@ -596,7 +642,7 @@ E/F/|"Em"GEE BEE|GEE BAG|"D"FDD ADD|dcd AGF|"Em"GEE BEE|GEE B2c|"D"dcd AGF|"Em"G
   // ABC tunes: abc.js reads the notes, endings and repeats, and fills in chords.
   ABC_TUNES.forEach(def => TUNES.push(ABC.tuneFromABC(def)));
   // Easiest first in menus.
-  const LADDER = ['kettle', 'johnryans', 'egans', 'maggie', 'britches', 'mussels', 'ballydesmond', 'denismurphy', 'washerwoman', 'quaker', 'haste', 'ocean', 'blarney', 'swallowtail', 'kesh', 'silver', 'drowsy', 'apron'];
+  const LADDER = ['kettle', 'johnryans', 'egans', 'maggie', 'britches', 'mussels', 'ballydesmond', 'denismurphy', 'washerwoman', 'quaker', 'haste', 'ocean', 'blarney', 'swallowtail', 'kesh', 'morrisons', 'harvest', 'bluehill', 'soldiers', 'stannes', 'silver', 'drowsy', 'apron'];
   TUNES.sort((a, b) => (LADDER.indexOf(a.id) + 1 || 99) - (LADDER.indexOf(b.id) + 1 || 99));
 
   const api = { TUNES, parseTab, OPEN };
