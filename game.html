@@ -55,13 +55,17 @@ main{padding:clamp(14px,2.5vw,28px) max(3vw,14px);max-width:1400px;margin:0 auto
 .stat span{display:block;font-size:13px;color:var(--soft);font-weight:700}
 .stat b{font:800 clamp(22px,2.6vw,32px)/1.1 Archivo,sans-serif;white-space:nowrap}
 .stat.mult b{color:var(--brass)}
-.road{position:relative;height:clamp(300px,52vh,520px);border-radius:16px;overflow:hidden;background:#24140d;box-shadow:inset 0 0 0 1px var(--line)}
+.road{position:relative;height:clamp(260px,46vh,520px);border-radius:16px;overflow:hidden;background:#24140d;box-shadow:inset 0 0 0 1px var(--line)}
 .road canvas{position:absolute;inset:0;width:100%;height:100%}
 .banner{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;pointer-events:none}
 .banner b{font:800 clamp(40px,7vw,84px)/1 Archivo,sans-serif;color:var(--brass);text-shadow:0 4px 0 rgba(0,0,0,.4)}
 .prog{height:6px;background:var(--line);border-radius:3px;margin-top:10px;overflow:hidden}
 .prog i{display:block;height:100%;width:0;background:var(--brass)}
 .ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:12px}
+.mixer{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px 16px;margin-top:10px;font-size:14px;font-weight:700;color:var(--soft)}
+.mixer label{display:flex;flex-direction:column}
+.mixer input{width:100%;min-height:32px;accent-color:var(--brass)}
+.mixer select{font:600 15px "Source Sans 3",sans-serif;min-height:36px;border-radius:8px;background:var(--card);color:var(--ink);border:1px solid var(--line)}
 .meter{width:120px;height:8px;background:var(--line);border-radius:4px;overflow:hidden}
 .meter i{display:block;height:100%;width:0;background:var(--soft)}
 /* results */
@@ -82,7 +86,8 @@ details p{max-width:72ch;margin:0 0 10px}
 .set input[type=range]{width:100%;min-height:44px;accent-color:var(--acc)}
 label.chk{display:flex;gap:8px;align-items:center;min-height:44px}
 label.chk input{width:20px;height:20px;accent-color:var(--acc)}
-@media(max-width:760px){.levels{grid-template-columns:minmax(0,1fr)}.hud{grid-template-columns:repeat(3,minmax(0,1fr))}.hud .stat:nth-child(n+4){display:none}.results{grid-template-columns:minmax(0,1fr)}.results .grade{grid-row:auto}}
+.hud .stat{padding:6px 14px}
+@media(max-width:760px){.mixer{grid-template-columns:repeat(2,minmax(0,1fr))}.levels{grid-template-columns:minmax(0,1fr)}.hud{grid-template-columns:repeat(3,minmax(0,1fr))}.hud .stat:nth-child(n+4){display:none}.results{grid-template-columns:minmax(0,1fr)}.results .grade{grid-row:auto}}
 </style>
 </head>
 <body>
@@ -126,6 +131,18 @@ label.chk input{width:20px;height:20px;accent-color:var(--acc)}
       <span class="small">Mic</span><div class="meter"><i id="level"></i></div>
       <span class="small" id="heard"></span>
     </div>
+    <div class="mixer" aria-label="Band volumes">
+      <label>Bodhrán<input type="range" min="0" max="1.2" step="0.05" data-mix="drum"></label>
+      <label>Chords<input type="range" min="0" max="1.2" step="0.05" data-mix="chords"></label>
+      <label>Fiddle<input type="range" min="0" max="1.2" step="0.05" data-mix="melody"></label>
+      <label>Crowd<input type="range" min="0" max="1.2" step="0.05" data-mix="crowd"></label>
+      <label>Click<input type="range" min="0" max="1" step="0.05" data-mix="click"></label>
+      <label>Fiddle plays
+        <select id="melodyMode">
+          <option value="hits">each note you hit</option>
+          <option value="along">along with you (headphones)</option>
+        </select></label>
+    </div>
   </section>
 
   <details>
@@ -133,7 +150,7 @@ label.chk input{width:20px;height:20px;accent-color:var(--acc)}
     <div class="in set">
       <div><label for="sens">Pick sensitivity</label><input type="range" id="sens" min="1.2" max="3" step="0.1"><div class="small">Left catches softer picks; right ignores more background noise.</div></div>
       <div><label for="lat">Mic delay correction: <span id="latV"></span> ms</label><input type="range" id="lat" min="0" max="300" step="10"><div class="small">If most notes show as "late" when they feel on time, raise this.</div></div>
-      <div><label class="chk"><input type="checkbox" id="oct"> Accept the right note in another octave</label><label class="chk"><input type="checkbox" id="click"> Metronome clicks</label></div>
+      <div><label class="chk"><input type="checkbox" id="oct"> Accept the right note in another octave</label></div>
     </div>
   </details>
   <details>
@@ -142,13 +159,15 @@ label.chk input{width:20px;height:20px;accent-color:var(--acc)}
       <p><b>Perfect</b> is within 70 ms of the beat and scores 100. <b>Good</b> is a little early or late and scores 50. If the note passes the line unplayed, it's a <b>Miss</b>.</p>
       <p>Every 10 notes in a row raises the multiplier, up to ×4 at 30. A miss drops it back to ×1. Wrong notes don't cost points, but they don't count either.</p>
       <p>The grade comes from accuracy, where a Perfect counts as 1 and a Good counts as ½: S is 95% or more, A is 85%, B is 70%, C is 50%, and D is below that.</p>
-      <p class="small">Laptop speakers and mic: the clicks are pitched very high so they can't be mistaken for guitar notes. Headphones still help if the room is noisy.</p>
+      <p><b>The band.</b> A bodhrán, chords and bass play the whole time. The fiddle follows you: it plays each note you hit, and goes quiet when you miss. The crowd gets louder as your multiplier climbs, cheers every 10 notes in a row, and groans quietly when you miss.</p>
+      <p class="small">On laptop speakers, keep "Fiddle plays: each note you hit". The game knows which notes the fiddle just played and ignores them. "Along with you" plays the tune on the beat and cuts out after a miss. Use it only with headphones, or the mic will hear the fiddle and score it as you.</p>
     </div>
   </details>
 </main>
 
 <script src="pitch.js"></script>
 <script src="tunes.js"></script>
+<script src="band.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

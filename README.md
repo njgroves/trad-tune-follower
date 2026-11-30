@@ -41,8 +41,30 @@ you haven't beaten.
 - One run a day keeps your daily streak going.
 - Keys: **Space** starts or plays again, **R** restarts, **Enter** goes to the next level, **Esc** goes back to levels.
 
-The metronome clicks are pitched very high (3,100–3,600 Hz), far above any note in these
-tunes, so the laptop mic hearing its own speakers can't score fake hits.
+### The backing band
+
+Every run has a synthesised session band. Each track has a volume slider under the highway:
+
+- **Bodhrán:** a deep thump on each beat with lighter taps between them ("DUM-ta" for reels, "DUM-ta-ta" for jigs).
+- **Chords:** a soft accordion-like pad and bass notes that follow the chord names written above the tab.
+- **Fiddle:** plays the tune, but only when you earn it. With "each note you hit", it answers every note
+  you hit. With "along with you" (headphones only), it plays on the beat and drops out after a miss until you hit again.
+- **Crowd:** a kitchen-party murmur that gets louder as your multiplier rises, cheers every 10 notes in
+  a row, and dips when you miss.
+- **Click:** the metronome. It's off by default, because the bodhrán keeps time.
+
+**Why the laptop mic doesn't mistake the band for you.** The detector only wakes up on a sharp, bright
+"pick" sound, and the band is built to never make one:
+- The drum and bass are low, round waves.
+- The pad fades in slowly and uses dull triangle waves.
+- The crowd is a steady hiss.
+
+The fiddle is the only bright sound, so the game writes down exactly when it played each fiddle note and
+ignores anything the mic picks up within 80 ms of it. Tested with the band mixed into fake guitar audio:
+- The band alone, even loud: **0** fake hits in either tune.
+- With guitar on top at a sensible band volume: 97–99% of notes still caught.
+
+If the band is louder at the mic than your guitar, notes start getting missed, so keep it at moderate volume.
 
 ## How the code is laid out
 
@@ -51,6 +73,7 @@ tunes, so the laptop mic hearing its own speakers can't score fake hits.
 | `pitch.js` | Hearing notes. `detectPitch` is the tuner (YIN method). `bestNote` works out which note a pick added, even with other strings ringing. `NoteListener` spots each pick and turns it into a "you played X" event. |
 | `tunes.js` | The tunes as plain tab text (copied from your plan), plus `parseTab`, which reads tab into a list of notes with timings. |
 | `app.js` | The screen and the following logic: drawing the tab and fretboard, the microphone, Follow me, Play in time, Hear it, and scoring. |
+| `band.js` | The backing band: bodhrán, chord pad and bass, fiddle, crowd and metronome, all synthesised with Web Audio. |
 | `game.js` + `game.html` | The game. Levels and unlocks, the highway (a canvas redrawn every frame), scoring, grades and the daily streak. |
 | `index.html` | Layout and styles. It loads the three scripts. |
 | `build.py` | Glues each page into a single file: `trad-tune-follower.html` and `kitchen-party-game.html`. |

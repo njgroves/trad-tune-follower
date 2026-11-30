@@ -172,6 +172,7 @@
       this.gate = opts.gate ?? 0.004;        // quieter than this counts as silence
       this.onsetRatio = opts.onsetRatio ?? 1.6; // edge jump that means "new pick"
       this.win = opts.win ?? 3072;           // samples compared before and after
+      this.minBrightness = opts.minBrightness ?? 0.1; // see "bright" below
       this.block = 256;
       this.noteOpts = opts.noteOpts || {};
       this.reset();
@@ -202,7 +203,11 @@
         const base = prev.length ? prev.reduce((a, x) => a + x, 0) / prev.length : 0;
         this.hist.push(e);
         if (this.hist.length > 40) this.hist.shift();
-        const isOnset = en > this.gate && e > this.onsetRatio * base + 1e-4 &&
+        // A pick is BRIGHT: lots of fast wiggle (edge energy) for its loudness.
+        // Drums, bass and soft pads are mostly slow, low waves, so this check
+        // stops a backing band from looking like a pick.
+        const bright = en > 0 ? e / en : 0;
+        const isOnset = en > this.gate && e > this.onsetRatio * base + 1e-4 && bright > this.minBrightness &&
                         b - this.lastOnsetAbs > 0.07 * sampleRate;
         if (isOnset) { this.lastOnsetAbs = b; this.pending.push(b); }
       }
@@ -239,7 +244,7 @@
   // "wrong" when you played it right is the more annoying mistake.
   function matches(event, expected, forgiveOctave = true, ratio = 0.8) {
     if (event.midi === expected) return true;
-    if (forgiveOctave && (event.midi - expected) % 12 === 0) return true;
+    if (forgiveOctave && Math.abs(event.midi - expected) === 12) return true;  // one octave off, either way
     return (event.grew[expected] || 0) >= ratio * event.grew[event.midi] ||
            (event.scores[expected] || 0) >= ratio * event.scores[event.midi];
   }

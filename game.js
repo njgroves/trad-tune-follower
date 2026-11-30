@@ -32,9 +32,10 @@
 
   // ---- Saved progress. Starts from practice mode's settings if you have them.
   const KEY = 'trad-game-v1';
-  const G = { best: {}, day: { last: null, streak: 0, top: 0 }, sens: 1.6, lat: 60, oct: true, click: true };
+  const G = { best: {}, day: { last: null, streak: 0, top: 0 }, sens: 1.6, lat: 60, oct: true,
+    mix: { drum: 0.8, chords: 0.6, melody: 0.8, crowd: 0.35, click: 0 }, melodyMode: 'hits' };
   try { const f = JSON.parse(localStorage.getItem('trad-follower-v1')); if (f) Object.assign(G, { sens: f.sens, lat: f.lat, oct: f.oct }); } catch (e) {}
-  try { Object.assign(G, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
+  try { const saved = JSON.parse(localStorage.getItem(KEY)) || {}; Object.assign(G, saved, { mix: Object.assign(G.mix, saved.mix || {}) }); } catch (e) {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(G)); } catch (e) {} };
   const unlocked = lv => !lv.needs || passes((G.best[lv.needs] || {}).grade);
 
@@ -143,17 +144,24 @@
     const lead = Math.max(3, beat * tune.beatsPerBar);
     const begin = t0 + lead;
     notes.forEach(n => { n.due = begin + n.at * sd; });
+    const bars = [];
+    tune.practice[level.part].play.forEach(([, a, b]) => { for (let i = a; i <= b; i++) bars.push(tune.bars[i]); });
     run = {
       tune, notes, sd, beat, begin, t0, judged: 0, score: 0, streak: 0, bestStreak: 0, mult: 1,
       perfect: 0, good: 0, miss: 0, fx: [], end: notes[notes.length - 1].due + notes[notes.length - 1].len + 0.6,
-      bus: ctx.createGain()
+      bus: ctx.createGain(),
+      leadOn: true,       // is the fiddle playing along right now? (switches off after a miss)
+      echoes: []          // fiddle notes we just played, so the mic doesn't mistake them for you
     };
     run.bus.connect(ctx.destination);
-    // Metronome: count-in bar always, then the whole run if clicks are on.
-    const firstClick = begin - beat * tune.beatsPerBar;
+    // The band books every drum hit, chord and bass note for the whole run now.
+    run.band = TradBand.create(ctx, run.bus, G.mix);
+    run.band.schedule({ begin, sd, slotsPerBeat: tune.slotsPerBeat, beatsPerBar: tune.beatsPerBar, bars });
+    run.band.crowdMood(0.3);
+    // Metronome: every beat from the count-in to the end (its slider can mute it).
     const lastBeat = Math.ceil((run.end - begin) / beat);
-    for (let i = -tune.beatsPerBar; i < (G.click ? lastBeat : 0); i++) click(begin + i * beat, ((i % tune.beatsPerBar) + tune.beatsPerBar) % tune.beatsPerBar === 0);
-    run.firstClick = firstClick;
+    for (let i = -tune.beatsPerBar; i < lastBeat; i++) run.band.click(begin + i * beat, ((i % tune.beatsPerBar) + tune.beatsPerBar) % tune.beatsPerBar === 0);
+    run.firstClick = begin - beat * tune.beatsPerBar;
     $('lvlTune').textContent = tune.name;
     $('lvlName').textContent = level.name;
     $('results').classList.remove('show');
@@ -161,23 +169,11 @@
     raf = requestAnimationFrame(draw);
   }
   function stop() {
-    if (run) { try { run.bus.disconnect(); } catch (e) {} }
+    if (run) { run.band.stop(); setTimeout(((b) => () => { try { b.disconnect(); } catch (e) {} })(run.bus), 400); }
     cancelAnimationFrame(raf);
     run = null;
     $('banner').innerHTML = '';
   }
-  // A very high, very short tick: far above any guitar note we listen for,
-  // so the laptop's mic hearing its own speaker can't score a fake hit.
-  function click(time, accent) {
-    if (time < ctx.currentTime) return;
-    const o = ctx.createOscillator(), g = ctx.createGain();
-    o.frequency.value = accent ? 3600 : 3100;
-    g.gain.setValueAtTime(0.0001, time);
-    g.gain.exponentialRampToValueAtTime(accent ? 0.35 : 0.2, time + 0.002);
-    g.gain.exponentialRampToValueAtTime(0.0001, time + 0.03);
-    o.connect(g); g.connect(run.bus); o.start(time); o.stop(time + 0.04);
-  }
-
   // ---- Judging. Same windows as practice mode's "Play in time".
   const windows = sd => ({ early: Math.min(0.15, sd * 0.5), late: Math.min(0.2, sd * 0.6) });
   const PERFECT = 0.07;
@@ -185,6 +181,10 @@
   function onNote(ev) {
     $('heard').textContent = `Heard ${ev.name}`;
     if (!run || run.done) return;
+    // Was that just our own fiddle coming back through the speakers? We know
+    // exactly when it played, so skip anything that starts within 80 ms of a
+    // fiddle note. (Your next pick is always further away than that.)
+    if (run.echoes.some(e => Math.abs(ev.time - e.t) < 0.08)) return;
     const t = ev.time - G.lat / 1000;                     // when you actually played it
     const { early, late } = windows(run.sd);
     for (let k = run.judged; k < run.notes.length; k++) {
@@ -201,6 +201,19 @@
         run.mult = Math.min(4, 1 + Math.floor(run.streak / 10));
         run.score += (perfect ? 100 : 50) * run.mult;
         run.fx.push({ si: n.si, text: perfect ? 'Perfect' : off < 0 ? 'Early' : 'Late', col: perfect ? '#e3b55a' : '#f6ebdd', t: ctx.currentTime });
+        // Melody, "answers your hits" mode: the fiddle plays the note you
+        // just nailed. It's a fraction of a second behind you, so we note it
+        // down and the mic ignores it.
+        if (G.melodyMode === 'hits') {
+          const at = ctx.currentTime + 0.01;
+          run.band.lead(n.midi, at, n.len);
+          run.echoes.push({ pc: n.midi % 12, t: at });
+          run.echoes = run.echoes.filter(e => at - e.t < 1);
+        }
+        run.leadOn = true;
+        // The crowd warms up as the multiplier climbs, and cheers each time it goes up.
+        run.band.crowdMood(0.3 + 0.12 * run.mult);
+        if (run.streak % 10 === 0 && run.streak <= 40) run.band.cheer(run.streak / 30 + 0.4);
         hud();
         return;
       }
@@ -234,8 +247,21 @@
       const n = r.notes[r.judged++];
       if (!n.state) {
         n.state = 'miss'; r.miss++; r.streak = 0; r.mult = 1;
+        r.leadOn = false;                                // the fiddle drops out until you hit again
+        r.band.crowdDip();
         r.fx.push({ si: n.si, text: 'Miss', col: '#ef7a5e', t: now });
         hud();
+      }
+    }
+
+    // Melody, "plays along" mode (for headphones): book each fiddle note just
+    // before it's due, but only while you're on a run of hits.
+    if (G.melodyMode === 'along') {
+      for (let k = r.judged; k < r.notes.length && r.notes[k].due < now + 0.15; k++) {
+        const n = r.notes[k];
+        if (n.booked || n.due < now) continue;
+        n.booked = true;
+        if (r.leadOn) r.band.lead(n.midi, n.due, n.len);
       }
     }
 
@@ -337,6 +363,7 @@
       grade: prev && 'SABCD'.indexOf(prev.grade) < 'SABCD'.indexOf(grade) ? prev.grade : grade,
       streak: Math.max(r.bestStreak, prev ? prev.streak : 0)
     };
+    if (passes(grade)) r.band.cheer(grade === 'S' ? 1.6 : 1.1);
     const counted = countToday();
     save();
     const opened = LEVELS.filter(l => unlocked(l) && !wasOpen.includes(l.id));
@@ -356,7 +383,7 @@
     $('again').onclick = start;
     if ($('next')) $('next').onclick = () => play(next.id);
     $('levels').onclick = toMenu;
-    setTimeout(() => { if (run === r) { try { r.bus.disconnect(); } catch (e) {} } }, 500);
+    setTimeout(() => { if (run === r) r.band.stop(); }, 3500);   // let the last chord and the cheer ring out
     showStreak();
   }
 
@@ -388,7 +415,15 @@
   lat.value = G.lat; $('latV').textContent = G.lat;
   lat.oninput = () => { G.lat = +lat.value; $('latV').textContent = G.lat; save(); };
   $('oct').checked = G.oct; $('oct').onchange = e => { G.oct = e.target.checked; save(); };
-  $('click').checked = G.click; $('click').onchange = e => { G.click = e.target.checked; save(); };
+  // Mixer: one slider per band track. Changes apply instantly, even mid-tune.
+  document.querySelectorAll('[data-mix]').forEach(el => {
+    const k = el.dataset.mix;
+    el.value = G.mix[k];
+    el.oninput = () => { G.mix[k] = +el.value; save(); if (run && !run.done) run.band.setVolume(k, G.mix[k]); };
+  });
+  const mm = $('melodyMode');
+  mm.value = G.melodyMode;
+  mm.onchange = () => { G.melodyMode = mm.value; save(); };
 
   renderMenu();
 
