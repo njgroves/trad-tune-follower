@@ -139,6 +139,7 @@
     $('meta').textContent = extraMeta ? `${tune.meta} · ${extraMeta}` : tune.meta;
     $('tip').textContent = tune.tip;
     $('bpm').value = bpm();
+    showSpeed();
     renderSetupChips();
     updateRangeBar();
     renderTab();
@@ -606,6 +607,7 @@
   // For "Play in time" and "Hear it": move the highlight with the clock, and
   // mark notes whose window has passed as missed.
   function timeline() {
+    if (run.paused) return;          // the clock is frozen; leave the "Paused" label up
     const now = ctx.currentTime, sd = slotDur();
     if (now < run.start) {
       const beat = Math.max(1, Math.floor((now - run.t0) / (sd * tune.slotsPerBeat)) + 1);
@@ -690,8 +692,10 @@
     run.quietUntil = kind === 'listen' ? Infinity : 0;
     cur = -1; refreshNotes(); setCur(startNoteIdx);
     if (!timer) timer = setInterval(tick, 16);   // "Hear it" works without the mic
+    showPause();
   }
   function stopRun() {
+    if (run && run.paused && ctx) ctx.resume();
     $('followBtn').classList.remove('show');
     if (run && run.band) { try { run.band.stop(); } catch (e) {} }
     if (run && run.bus) { try { run.bus.disconnect(); } catch (e) {} }
@@ -775,9 +779,48 @@
 
   // ---- Controls ----
   function setBpm(v) {
-    S.bpm[tune.id] = Math.max(30, Math.min(240, Math.round(v) || tune.bpm));
-    $('bpm').value = S.bpm[tune.id]; save();
+    S.bpm[tune.id] = Math.max(10, Math.min(240, Math.round(v) || tune.bpm));
+    $('bpm').value = S.bpm[tune.id]; showSpeed(); save();
   }
+  // ---- Speed, pause and rewind ----
+  // Speed is shown as a % of the tune's normal tempo (tune.bpm); the bpm box
+  // and the slider always agree. Changing speed mid-run restarts from the
+  // current bar so you don't lose your place.
+  function showSpeed() {
+    const pct = Math.round(bpm() / tune.bpm * 100);
+    $('speed').value = Math.max(10, Math.min(150, pct));
+    $('speedV').textContent = pct + '%';
+  }
+  // The first note of active bar `bi` (bars without notes are skipped).
+  function barStartNote(bi) {
+    bi = Math.max(0, Math.min(bars.length - 1, bi));
+    for (let i = bi; i < bars.length; i++) if (bars[i].instNotes.length) return bars[i].instNotes[0].k;
+    return 0;
+  }
+  function curBar() { const n = notes[Math.max(0, cur)]; return n ? n.barIdx : 0; }
+  // Jump back (-1) or forward (+1) a bar and carry on from there. In "Hear it"
+  // and "Play in time" you get one bar of count-in before it starts again.
+  function jumpBar(d) {
+    const kind = run ? run.kind : (analyser ? S.mode : 'listen');
+    startRun(kind, barStartNote(curBar() + d));
+  }
+  // Pause works by freezing the audio clock (AudioContext.suspend()). Every
+  // note, drum hit and the moving tab are timed from that clock, so they all
+  // stop together and carry on exactly where they were when it resumes.
+  async function togglePause() {
+    if (!run) { startRun(analyser ? S.mode : 'listen', barStartNote(curBar())); return; }
+    if (run.kind === 'follow') return;          // "Follow me" already waits for you
+    if (!run.paused) { run.paused = true; await ctx.suspend(); }
+    else { run.paused = false; await ctx.resume(); }
+    showPause();
+  }
+  function showPause() {
+    const p = run && run.paused;
+    $('pauseBtn').textContent = p ? '▶ Resume' : '⏸ Pause';
+    $('pauseBtn').setAttribute('aria-pressed', !!p);
+    if (p) $('nowLabel').textContent = 'Paused (Space to carry on)';
+  }
+
   function setMode(m) {
     S.mode = m; save();
     $('mFollow').setAttribute('aria-pressed', m === 'follow');
@@ -925,6 +968,22 @@
   capo.value = S.capo || 0; $('capoV').textContent = S.capo || 0;
   capo.oninput = () => { S.capo = +capo.value; $('capoV').textContent = S.capo; save(); stopRun(); build(); if (analyser) startRun(S.mode); };
   $('oct').checked = S.oct; $('oct').onchange = e => { S.oct = e.target.checked; save(); };
+  const speedEl = $('speed');
+  speedEl.oninput = () => { $('speedV').textContent = speedEl.value + '%'; };
+  speedEl.onchange = () => {
+    setBpm(tune.bpm * speedEl.value / 100);
+    if (run && run.kind !== 'follow') startRun(run.kind, barStartNote(curBar()));
+  };
+  $('pauseBtn').onclick = togglePause;
+  $('backBar').onclick = () => jumpBar(-1);
+  $('fwdBar').onclick = () => jumpBar(1);
+  // Keyboard: Space = pause / carry on, Left / Right arrow = back / forward a bar.
+  addEventListener('keydown', e => {
+    if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'range' && e.target.type !== 'checkbox') return;
+    if (e.key === ' ') { e.preventDefault(); togglePause(); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); jumpBar(-1); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); jumpBar(1); }
+  });
   $('followBtn').onclick = () => {
     setFollow(true);
     follow.auto = Date.now();

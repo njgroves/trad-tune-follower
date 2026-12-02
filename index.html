@@ -197,6 +197,10 @@ label.chk input{width:18px;height:18px;accent-color:var(--acc)}
 .nt.wrong{animation:shake .35s}
 .nt .pk{position:absolute;top:-13px;left:50%;transform:translateX(-50%);font-size:10px;line-height:1;font-weight:800;color:var(--soft);pointer-events:none}
 .hide-picks .nt .pk{display:none}
+.transport{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.speed-lab{display:inline-flex;align-items:center;gap:8px;font-weight:700}
+.speed-lab input{width:160px}
+.speed-lab b{min-width:44px}
 .follow-btn{position:fixed;right:18px;bottom:18px;z-index:40;display:none;background:var(--acc);color:#1a0f08;font-weight:800;border:0;border-radius:999px;padding:10px 16px;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer}
 .follow-btn.show{display:block}
 .nt .fg{position:absolute;bottom:-12px;right:-6px;font-size:10.5px;line-height:1;font-weight:800;color:var(--acc);pointer-events:none}
@@ -285,8 +289,14 @@ details p{max-width:72ch;margin:0 0 10px}
         <button type="button" id="listen">Hear it</button>
         <button type="button" id="restart">Restart</button>
       </div>
+      <div class="tool-grp transport">
+        <button type="button" id="backBar" title="Back a bar (Left arrow)">⏮ Bar</button>
+        <button type="button" id="pauseBtn" title="Pause / carry on (Space)" aria-pressed="false">⏸ Pause</button>
+        <button type="button" id="fwdBar" title="Forward a bar (Right arrow)">Bar ⏭</button>
+        <label class="speed-lab">Speed <input type="range" id="speed" min="10" max="150" step="5" aria-label="Speed as a percent of the tune's normal tempo"> <b id="speedV">100%</b></label>
+      </div>
       <div class="tool-grp">
-        <div class="tempo"><button type="button" id="slower" aria-label="5 bpm slower">−5</button><input type="number" id="bpm" min="30" max="240" step="1" aria-label="Tempo in beats per minute"><span class="small">bpm</span><button type="button" id="faster" aria-label="5 bpm faster">+5</button></div>
+        <div class="tempo"><button type="button" id="slower" aria-label="5 bpm slower">−5</button><input type="number" id="bpm" min="10" max="240" step="1" aria-label="Tempo in beats per minute"><span class="small">bpm</span><button type="button" id="faster" aria-label="5 bpm faster">+5</button></div>
         <select id="accomp" class="ctrl-select" aria-label="Accompaniment in Play in time">
           <option value="band">Backing band</option>
           <option value="click">Metronome</option>

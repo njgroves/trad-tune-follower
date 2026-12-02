@@ -14,6 +14,8 @@ A browser-based traditional guitar practice coach and rhythm game that listens t
 - **Hear it** plays the tune using a synthesized Karplus-Strong acoustic guitar.
 - **Start / Stop listening** toggles the microphone cleanly at any time.
 - **Tap any note** in the tab to start from there (works in Follow me, Play in time, and Hear it).
+- **Speed slider** (10%–150% of the tune's normal tempo; the bpm box goes down to 10 bpm). Changing it mid-run restarts from the current bar.
+- **Pause** (Space) freezes the audio clock, so the tune, the band and the moving tab all stop and carry on together. **⏮ Bar / Bar ⏭** (Left / Right arrow) jump back or forward a bar, with one bar of count-in.
 - **Custom A–B bar loops**: click any two bar numbers to drill just that range, and tick **Loop** to repeat it.
 - **Pick directions (`↓` / `↑`) & chords**: displayed cleanly above the tab and next-note panel (toggleable in Settings).
 - **6-string Guitar Tuner**: built-in chromatic & per-string tuner that adapts to your selected tuning and capo.

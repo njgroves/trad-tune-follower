@@ -151,7 +151,7 @@
   }
   const unlocked = lv => G.freePlay || !lv.needs || passes((G.best[lv.needs] || {}).grade);
   const currentTuning = () => T.TUNINGS[G.tuning] || T.TUNINGS.standard;
-  const effectiveBpm = lv => Math.max(30, Math.round(lv.bpm * (G.speed || 1)));
+  const effectiveBpm = lv => Math.max(15, Math.round(lv.bpm * (G.speed || 1)));
   const effectiveRounds = lv => lv.fixedRepeat ? (lv.repeat || 1) : (G.rounds ? G.rounds : (lv.repeat || 1));
   const levelGroupName = lv => lv.set ? lv.setName : (tuneById(lv.tune) ? tuneById(lv.tune).name : lv.tune);
   function estDurationStr(lv) {
