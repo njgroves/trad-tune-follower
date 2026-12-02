@@ -219,6 +219,27 @@
       if (el) el.className = 'nt' + (n.state ? ' ' + n.state : '') + (n.k === cur && run ? ' cur' : '');
     });
   }
+  // Auto-follow: the page scrolls to keep the current note in view. But as
+  // soon as you scroll yourself (mouse wheel, touchpad, dragging the scroll
+  // bar, or the arrow/Page keys), it stops following until you press
+  // "Follow the tab" or start a new run.
+  const follow = { on: true, auto: 0 };
+  function setFollow(on) {
+    follow.on = on;
+    $('followBtn').classList.toggle('show', !on && !!run);
+  }
+  function userScrolled() {
+    if (!run || !follow.on) return;
+    setFollow(false);
+    scrollTo(scrollX, scrollY);    // cancel any smooth scroll we had started
+  }
+  addEventListener('wheel', userScrolled, { passive: true });
+  addEventListener('touchmove', userScrolled, { passive: true });
+  addEventListener('keydown', e => {
+    if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(e.key) && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) userScrolled();
+  });
+  addEventListener('mousedown', e => { if (e.clientX >= document.documentElement.clientWidth) userScrolled(); });   // the scroll bar
+
   function setCur(k) {
     const old = $('n' + cur); if (old) old.classList.remove('cur');
     cur = k;
@@ -228,7 +249,10 @@
       const r = el.getBoundingClientRect();
       const nowPanel = document.querySelector('.now').getBoundingClientRect();
       const topLimit = getComputedStyle(document.querySelector('.now')).position === 'sticky' ? nowPanel.bottom + 20 : 20;
-      if (r.top < topLimit || r.bottom > innerHeight - 40) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      if (follow.on && (r.top < topLimit || r.bottom > innerHeight - 40)) {
+        follow.auto = Date.now();          // remember this scroll is ours, not yours
+        el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
     }
     showNow();
   }
@@ -613,6 +637,7 @@
     hideResult();
     if (!notes.length) return;
     from = Math.max(0, Math.min(notes.length - 1, from));
+    follow.auto = Date.now(); setFollow(true);
     resetNotes(from);
     wrongCount = 0;
     // In tempo/listen, snap `from` to the start of the tapped note's bar for a musical count-in.
@@ -667,6 +692,7 @@
     if (!timer) timer = setInterval(tick, 16);   // "Hear it" works without the mic
   }
   function stopRun() {
+    $('followBtn').classList.remove('show');
     if (run && run.band) { try { run.band.stop(); } catch (e) {} }
     if (run && run.bus) { try { run.bus.disconnect(); } catch (e) {} }
     run = null;
@@ -899,6 +925,11 @@
   capo.value = S.capo || 0; $('capoV').textContent = S.capo || 0;
   capo.oninput = () => { S.capo = +capo.value; $('capoV').textContent = S.capo; save(); stopRun(); build(); if (analyser) startRun(S.mode); };
   $('oct').checked = S.oct; $('oct').onchange = e => { S.oct = e.target.checked; save(); };
+  $('followBtn').onclick = () => {
+    setFollow(true);
+    follow.auto = Date.now();
+    const el = $('n' + cur); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  };
   $('fingers').checked = S.fingers;
   $('fingers').onchange = e => { S.fingers = e.target.checked; save(); renderTab(); showNow(); };
   $('picks').checked = S.picks; $('picks').onchange = e => { S.picks = e.target.checked; save(); $('tab').classList.toggle('hide-picks', !S.picks); showNow(); };

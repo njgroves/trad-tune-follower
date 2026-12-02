@@ -197,6 +197,8 @@ label.chk input{width:18px;height:18px;accent-color:var(--acc)}
 .nt.wrong{animation:shake .35s}
 .nt .pk{position:absolute;top:-13px;left:50%;transform:translateX(-50%);font-size:10px;line-height:1;font-weight:800;color:var(--soft);pointer-events:none}
 .hide-picks .nt .pk{display:none}
+.follow-btn{position:fixed;right:18px;bottom:18px;z-index:40;display:none;background:var(--acc);color:#1a0f08;font-weight:800;border:0;border-radius:999px;padding:10px 16px;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer}
+.follow-btn.show{display:block}
 .nt .fg{position:absolute;bottom:-12px;right:-6px;font-size:10.5px;line-height:1;font-weight:800;color:var(--acc);pointer-events:none}
 .hold{position:absolute;height:8px;transform:translateY(-50%);border-radius:4px;background:color-mix(in srgb,var(--acc) 40%,transparent);pointer-events:none}
 .keep{display:block;width:100%;margin-top:4px;font-weight:700;color:var(--acc)}
@@ -300,6 +302,7 @@ details p{max-width:72ch;margin:0 0 10px}
     </div>
 
     <div class="warn" id="warn"></div>
+    <button type="button" class="follow-btn" id="followBtn">↓ Follow the tab</button>
 
     <div class="now">
       <section class="panel" aria-live="polite">
