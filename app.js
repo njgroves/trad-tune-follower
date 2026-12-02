@@ -4,7 +4,7 @@
 // tick() hands the latest sound to the NoteListener (pitch.js) -> whenever it
 // reports a new note, onNote() checks it against the tab and moves along.
 {
-  const P = window.TradPitch, T = window.TradTunes, B = window.TradBand;
+  const P = window.TradPitch, T = window.TradTunes, B = window.TradBand, F = window.TradFingers;
   const $ = id => document.getElementById(id);
 
   // ---- Settings, remembered in this browser (hardware settings synced with Kitchen Party) ----
@@ -12,7 +12,7 @@
   const shared = T.loadShared();
   const S = {
     tuneId: null, tune: 0, part: 0, mode: 'follow', bpm: {}, loop: false,
-    accomp: 'band', picks: true, streak: {},
+    accomp: 'band', picks: true, fingers: true, streak: {},
     sens: shared.sens, lat: shared.lat, oct: shared.oct,
     tuning: shared.tuning, capo: shared.capo, swing: shared.swing
   };
@@ -42,6 +42,7 @@
 
   // ---- Current tune, laid out as one long list of notes ----
   let tune, allBars = [], bars = [], notes = [], totalSlots = 0;
+  let anchors = [];   // planted fingers, from fingers.js
   let barRange = null;     // optional [startBarNum, endBarNum] (1-based) for custom A-B looping
   let pendingRangeA = null;
   let cur = 0;             // index of the note we're waiting for
@@ -89,6 +90,13 @@
         });
       }
     });
+
+    // Which finger plays each note, and which fingers to leave planted (fingers.js).
+    // Worked out over the whole part, so the advice is the same with or without an A-B loop.
+    const flat = [];
+    allBars.forEach((b, bi) => b.notes.forEach(n => { n.ab = bi; n.fi = flat.length; flat.push(n); }));
+    anchors = F.plan(flat);
+    anchors.forEach(a => { a.A = flat[a.from]; a.B = flat[a.to]; });
 
     // Clamp active A-B bar range if it's out of bounds.
     if (barRange) {
@@ -178,16 +186,31 @@
       const notesList = act ? act.instNotes : b.notes;
       const notesHtml = notesList.map(n => {
         const idAttr = act ? ` id="n${n.k}" data-k="${n.k}"` : ' disabled';
-        return `<button type="button" class="nt"${idAttr} style="left:calc(14px + ${n.slot / b.slots} * (100% - 28px));top:${n.si * 20}%" aria-label="${stringLabel(n.si)} fret ${n.fret}"><span class="pk">${n.pick}</span>${n.fret}</button>`;
+        const fg = S.fingers && n.finger ? `<span class="fg">${n.finger}</span>` : '';
+        return `<button type="button" class="nt"${idAttr} style="left:calc(14px + ${n.slot / b.slots} * (100% - 28px));top:${n.si * 20}%" aria-label="${stringLabel(n.si)} fret ${n.fret}${n.finger ? ', finger ' + n.finger : ''}"><span class="pk">${n.pick}</span>${n.fret}${fg}</button>`;
       }).join('');
       return `<div class="${cls}">` +
         (b.label ? `<span class="lab">${b.label}</span>` : '') +
         chordsHtml +
         `<div class="lines">${[0, 1, 2, 3, 4, 5].map(s => `<i style="top:${s * 20}%"></i>`).join('')}` +
+        (S.fingers ? holdLines(i) : '') +
         notesHtml +
         `</div><button type="button" class="num${numSel ? ' sel' : ''}" data-bar="${b.num}" title="Click two bar numbers to loop a range">${b.num}</button></div>`;
     }).join('');
     refreshNotes();
+  }
+
+  // A planted finger is drawn as a thick orange band along its string, from the
+  // first time you press that note to the last time you play it before the
+  // finger has to move. A band can run across several bars.
+  function holdLines(bi) {
+    const x = n => n.slot / allBars[n.ab].slots;
+    return anchors.map(a => {
+      if (bi < a.A.ab || bi > a.B.ab) return '';
+      const left = bi === a.A.ab ? `calc(14px + ${x(a.A)} * (100% - 28px))` : '0px';
+      const right = bi === a.B.ab ? `calc(14px + ${1 - x(a.B)} * (100% - 28px))` : '0px';
+      return `<span class="hold" style="top:${a.si * 20}%;left:${left};right:${right}" title="Keep finger ${a.finger} down"></span>`;
+    }).join('');
   }
 
   function refreshNotes() {
@@ -222,13 +245,21 @@
       $('nextup').textContent = '';
       return;
     }
-    $('nowWhere').textContent = n.fret === 0 ? `${stringLabel(n.si)}, open` : `${stringLabel(n.si)}, fret ${n.fret}`;
+    $('nowWhere').textContent = n.fret === 0 ? `${stringLabel(n.si)}, open` :
+      `${stringLabel(n.si)}, fret ${n.fret}` + (S.fingers ? ` · finger ${n.finger}` : '');
     $('nowNote').textContent = S.capo ? `${P.noteName(n.soundingMidi)} (shape ${P.noteName(n.midi)})` : P.noteName(n.midi);
     $('nowPick').textContent = n.pick === '↑' ? '↑ Up' : '↓ Down';
     $('nowPick').style.display = S.picks ? '' : 'none';
     $('fb').innerHTML = fretboard(n, notes.slice(cur + 1, cur + 3));
     const after = notes.slice(cur + 1, cur + 4).map(m => `<b>${m.string}${m.fret}</b>`).join(' · ');
-    $('nextup').innerHTML = after ? `Then ${after}` : 'Last note';
+    let keep = '';
+    if (S.fingers) {
+      // Planted fingers that matter right now: ones you'll come back to.
+      keep = (n.holds || []).filter(a => a.to > n.fi).map(a => (a.si === n.si && a.fret === n.fret)
+        ? `<span class="keep">Leave finger ${a.finger} down after this: you come back to it.</span>`
+        : `<span class="keep">Keep finger ${a.finger} planted: ${stringLabel(a.si)}, fret ${a.fret}.</span>`).join('');
+    }
+    $('nextup').innerHTML = (after ? `Then ${after}` : 'Last note') + keep;
   }
 
   function fretboard(n, upcoming = []) {
@@ -280,6 +311,12 @@
         s += `<text x="${ux}" y="${uy + 4}" text-anchor="middle" font-size="12" font-weight="700" fill="#f7ede0" opacity="${op}">${u.fret}</text>`;
       }
     }
+    // Fingers already planted: solid dark rings with the finger number.
+    if (n && S.fingers) (n.holds || []).forEach(a => {
+      if ((a.si === n.si && a.fret === n.fret) || a.fret < startFret || a.fret > endFret) return;
+      const hx = X0 + FW * (a.fret - startFret + 0.5), hy = Y0 + SG * a.si;
+      s += `<circle cx="${hx}" cy="${hy}" r="12" fill="#1a0f08" stroke="#eb7a1c" stroke-width="3"/><text x="${hx}" y="${hy + 5}" text-anchor="middle" font-size="13" font-weight="800" fill="#f7ede0">${a.finger}</text>`;
+    });
     if (n) {
       const y = Y0 + SG * n.si;
       if (n.fret === 0) {
@@ -287,7 +324,7 @@
       } else {
         const slotIdx = Math.max(0, Math.min(FRETS - 1, n.fret - startFret));
         const x = X0 + FW * (slotIdx + 0.5);
-        s += `<circle cx="${x}" cy="${y}" r="14" fill="#eb7a1c" stroke="#f7d88b" stroke-width="2"/><text x="${x}" y="${y + 5}" text-anchor="middle" font-size="14" font-weight="800" fill="#1a0f08">${n.fret}</text>`;
+        s += `<circle cx="${x}" cy="${y}" r="14" fill="#eb7a1c" stroke="#f7d88b" stroke-width="2"/><text x="${x}" y="${y + 5}" text-anchor="middle" font-size="14" font-weight="800" fill="#1a0f08">${S.fingers ? n.finger : n.fret}</text>`;
       }
     }
     return s;
@@ -862,6 +899,8 @@
   capo.value = S.capo || 0; $('capoV').textContent = S.capo || 0;
   capo.oninput = () => { S.capo = +capo.value; $('capoV').textContent = S.capo; save(); stopRun(); build(); if (analyser) startRun(S.mode); };
   $('oct').checked = S.oct; $('oct').onchange = e => { S.oct = e.target.checked; save(); };
+  $('fingers').checked = S.fingers;
+  $('fingers').onchange = e => { S.fingers = e.target.checked; save(); renderTab(); showNow(); };
   $('picks').checked = S.picks; $('picks').onchange = e => { S.picks = e.target.checked; save(); $('tab').classList.toggle('hide-picks', !S.picks); showNow(); };
   $('swing').checked = S.swing; $('swing').onchange = e => { S.swing = e.target.checked; save(); stopRun(); build(); if (analyser) startRun(S.mode); };
 

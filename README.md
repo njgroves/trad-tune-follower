@@ -58,6 +58,7 @@ All audio is synthesized live with Web Audio through a subtle wooden-room impuls
 | `pitch.js` | Fast FFT-accelerated DSP: O(N log N) FFT-YIN tuner (`detectPitch`, ~0.5 ms), single packed zero-padded FFT differential harmonic matcher (`bestNote`, ~0.7 ms), and multi-event `NoteListener` with brightness-jump onset detection. |
 | `abc.js` | Safe ABC notation parser (no `eval`), repeat/ending & pickup-note folding, inline `[K:...]` key changes, auto-harmonizer, and alternate-tuning fret placement (`Standard`, `Drop D`, `DADGAD`). |
 | `tunes.js` | Built-in tab and ABC tunes, hornpipe swing helper, flatpicking direction generator, shared settings sync, custom ABC storage, and JSON backup/restore. |
+| `fingers.js` | Fretting-hand fingers. Uses "one finger per fret" to pick a finger (1–4) for each note, then finds planted fingers: notes you come back to before that finger is needed anywhere else, so it can stay down. Practice mode shows them as small orange numbers and orange bands on the tab (Settings: "Show fingers"). |
 | `band.js` | Web Audio session band, Karplus-Strong acoustic guitar synth, formant fiddle, wooden room reverb, and floorboard foot-taps. |
 | `app.js` + `index.html` | Practice mode UI, 12-fret fretboard, tab with chords/pick arrows, A–B bar loops, 6-string tuner, latency calibration, and ABC importer. |
 | `game.js` + `game.html` | Kitchen Party rhythm highway, vibrating strings & spark particles, Watch Demo mode, Pause/Resume, Free Play, speed control, miss heatmaps, and Practice deep-links. |

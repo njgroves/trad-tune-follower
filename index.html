@@ -197,6 +197,9 @@ label.chk input{width:18px;height:18px;accent-color:var(--acc)}
 .nt.wrong{animation:shake .35s}
 .nt .pk{position:absolute;top:-13px;left:50%;transform:translateX(-50%);font-size:10px;line-height:1;font-weight:800;color:var(--soft);pointer-events:none}
 .hide-picks .nt .pk{display:none}
+.nt .fg{position:absolute;bottom:-12px;right:-6px;font-size:10.5px;line-height:1;font-weight:800;color:var(--acc);pointer-events:none}
+.hold{position:absolute;height:8px;transform:translateY(-50%);border-radius:4px;background:color-mix(in srgb,var(--acc) 40%,transparent);pointer-events:none}
+.keep{display:block;width:100%;margin-top:4px;font-weight:700;color:var(--acc)}
 @keyframes shake{25%{transform:translate(-62%,-50%)}75%{transform:translate(-38%,-50%)}}
 
 /* Collapsible panels */
@@ -331,7 +334,7 @@ details p{max-width:72ch;margin:0 0 10px}
 
     <div class="tab-card">
       <div class="tab" id="tab"></div>
-      <p class="small" style="margin:12px 0 2px">Tap any note to start from there (works in Follow me, Play in time, and Hear it). Click two bar numbers to practice an A–B loop.</p>
+      <p class="small" style="margin:12px 0 2px">Tap any note to start from there (works in Follow me, Play in time, and Hear it). Click two bar numbers to practice an A–B loop. The small orange number under a note is the finger to use (1 index, 2 middle, 3 ring, 4 pinky); an orange band along a string means leave that finger planted until the band ends.</p>
     </div>
 
     <details id="tunerDetails">
@@ -375,6 +378,7 @@ details p{max-width:72ch;margin:0 0 10px}
         </div>
         <div>
           <label class="chk"><input type="checkbox" id="oct"> Accept the right note in another octave</label>
+          <label class="chk"><input type="checkbox" id="fingers"> Show fingers and planted fingers on tab</label>
           <label class="chk"><input type="checkbox" id="picks"> Show pick directions (↓ ↑) on tab</label>
           <label class="chk"><input type="checkbox" id="swing"> Hornpipe swing feel</label>
           <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">
@@ -417,6 +421,7 @@ details p{max-width:72ch;margin:0 0 10px}
 <script src="pitch.js"></script>
 <script src="abc.js"></script>
 <script src="tunes.js"></script>
+<script src="fingers.js"></script>
 <script src="band.js"></script>
 <script src="app.js"></script>
 </body>
