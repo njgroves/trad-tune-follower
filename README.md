@@ -14,6 +14,7 @@ A browser-based traditional guitar practice coach and rhythm game that listens t
 - **Hear it** plays the tune using a synthesized Karplus-Strong acoustic guitar.
 - **Start / Stop listening** toggles the microphone cleanly at any time.
 - **Tap any note** in the tab to start from there (works in Follow me, Play in time, and Hear it).
+- **🎤 Mic check** (practice page and game menu): pluck each open string; each lights green when heard, every pick is named with where it probably is on the neck, and it tells you if the mic is blocked, silent, or hearing sound without clear picks. Pick sensitivity can be adjusted right there.
 - **Speed slider** (10%–150% of the tune's normal tempo; the bpm box goes down to 10 bpm). Changing it mid-run restarts from the current bar.
 - **Pause** (Space) freezes the audio clock, so the tune, the band and the moving tab all stop and carry on together. **⏮ Bar / Bar ⏭** (Left / Right arrow) jump back or forward a bar, with one bar of count-in.
 - **Custom A–B bar loops**: click any two bar numbers to drill just that range, and tick **Loop** to repeat it.
@@ -60,6 +61,7 @@ All audio is synthesized live with Web Audio through a subtle wooden-room impuls
 | `pitch.js` | Fast FFT-accelerated DSP: O(N log N) FFT-YIN tuner (`detectPitch`, ~0.5 ms), single packed zero-padded FFT differential harmonic matcher (`bestNote`, ~0.7 ms), and multi-event `NoteListener` with brightness-jump onset detection. |
 | `abc.js` | Safe ABC notation parser (no `eval`), repeat/ending & pickup-note folding, inline `[K:...]` key changes, auto-harmonizer, and alternate-tuning fret placement (`Standard`, `Drop D`, `DADGAD`). |
 | `tunes.js` | Built-in tab and ABC tunes, hornpipe swing helper, flatpicking direction generator, shared settings sync, custom ABC storage, and JSON backup/restore. |
+| `miccheck.js` | The Mic check pop-up, shared by both pages: its own mic connection and NoteListener, a level bar, the six open strings that light up when heard, and hints when nothing is heard. |
 | `fingers.js` | Fretting-hand fingers. Uses "one finger per fret" to pick a finger (1–4) for each note, then finds planted fingers: notes you come back to before that finger is needed anywhere else, so it can stay down. Practice mode shows them as small orange numbers and orange bands on the tab (Settings: "Show fingers"). |
 | `band.js` | Web Audio session band, Karplus-Strong acoustic guitar synth, formant fiddle, wooden room reverb, and floorboard foot-taps. |
 | `app.js` + `index.html` | Practice mode UI, 12-fret fretboard, tab with chords/pick arrows, A–B bar loops, 6-string tuner, latency calibration, and ABC importer. |

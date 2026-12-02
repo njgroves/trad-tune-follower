@@ -217,7 +217,7 @@
   function refreshNotes() {
     notes.forEach(n => {
       const el = $('n' + n.k);
-      if (el) el.className = 'nt' + (n.state ? ' ' + n.state : '') + (n.k === cur && run ? ' cur' : '');
+      if (el) el.className = 'nt' + (n.state ? ' ' + n.state : '') + (n.k === cur ? ' cur' : '');
     });
   }
   // Auto-follow: the page scrolls to keep the current note in view. But as
@@ -245,8 +245,8 @@
     const old = $('n' + cur); if (old) old.classList.remove('cur');
     cur = k;
     const el = $('n' + cur);
+    if (el) el.classList.add('cur');     // the next note always glows, even before the mic is on
     if (el && run) {
-      el.classList.add('cur');
       const r = el.getBoundingClientRect();
       const nowPanel = document.querySelector('.now').getBoundingClientRect();
       const topLimit = getComputedStyle(document.querySelector('.now')).position === 'sticky' ? nowPanel.bottom + 20 : 20;
@@ -276,6 +276,8 @@
     $('nowPick').textContent = n.pick === '↑' ? '↑ Up' : '↓ Down';
     $('nowPick').style.display = S.picks ? '' : 'none';
     $('fb').innerHTML = fretboard(n, notes.slice(cur + 1, cur + 3));
+    if (!run && !analyser) $('nowLabel').textContent = 'Press Start listening, then play this';
+    else if (run && run.kind === 'follow') $('nowLabel').textContent = 'Play this next';
     const after = notes.slice(cur + 1, cur + 4).map(m => `<b>${m.string}${m.fret}</b>`).join(' · ');
     let keep = '';
     if (S.fingers) {
@@ -975,6 +977,11 @@
     if (run && run.kind !== 'follow') startRun(run.kind, barStartNote(curBar()));
   };
   $('pauseBtn').onclick = togglePause;
+  // Mic check (miccheck.js): its own pop-up and mic connection. If it changes
+  // Pick sensitivity, copy that to this page's listener and Settings slider.
+  $('micCheck').onclick = () => window.TradMicCheck.show({
+    onSens: v => { S.sens = v; listener.onsetRatio = v; const el = $('sens'); if (el) el.value = v; save(); }
+  });
   $('backBar').onclick = () => jumpBar(-1);
   $('fwdBar').onclick = () => jumpBar(1);
   // Keyboard: Space = pause / carry on, Left / Right arrow = back / forward a bar.

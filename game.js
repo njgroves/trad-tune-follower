@@ -1182,6 +1182,10 @@
   const sens = $('sens'), lat = $('lat'), capo = $('capo');
   sens.value = G.sens; listener.onsetRatio = G.sens;
   sens.oninput = () => { G.sens = +sens.value; listener.onsetRatio = G.sens; save(); };
+  // Mic check (miccheck.js): its own pop-up; keep this page's sensitivity in step.
+  $('micCheck').onclick = () => window.TradMicCheck.show({
+    onSens: v => { G.sens = v; listener.onsetRatio = v; sens.value = v; save(); }
+  });
   lat.value = G.lat; $('latV').textContent = G.lat;
   lat.oninput = () => { G.lat = +lat.value; $('latV').textContent = G.lat; save(); };
   $('calBtn').onclick = startCal;

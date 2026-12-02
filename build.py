@@ -5,7 +5,7 @@ here = pathlib.Path(__file__).parent
 pages = {'index.html': 'trad-tune-follower.html', 'game.html': 'kitchen-party-game.html'}
 for src, out in pages.items():
     html = (here / src).read_text(encoding='utf-8')
-    for name in ['pitch.js', 'abc.js', 'tunes.js', 'fingers.js', 'band.js', 'app.js', 'game.js']:
+    for name in ['pitch.js', 'abc.js', 'tunes.js', 'fingers.js', 'miccheck.js', 'band.js', 'app.js', 'game.js']:
         tag = f'<script src="{name}"></script>'
         if tag in html:
             html = html.replace(tag, f'<script>\n{(here / name).read_text(encoding="utf-8")}\n</script>')
