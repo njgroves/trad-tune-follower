@@ -43,6 +43,18 @@ A Guitar Hero / Rocksmith-style sideways scrolling tab highway for real acoustic
   - **Reels (up to 175–195 bpm):** Soldier's Joy, St. Anne's, The Silver Spear, Miss McLeod's, The Merry Blacksmith, Drowsy Maggie, The Maid Behind the Bar, Cooley's, and **The Mason's Apron** (with two dedicated B-part drills before the full tune).
 - Keys: **Space** starts or replays, **P** pauses/resumes, **R** restarts, **Enter** goes to the next level, **Esc** returns to levels (and releases the microphone).
 
+### Accordion mode (one-row, 10-button box in C)
+
+Pick **Instrument → Accordion (C box)** on the game's level screen. Every tune is moved into C (a one-row box only has the notes of its own key) and each note shows on one of two lanes:
+
+- **Top lane, red: PUSH** the bellows in. **Bottom lane, blue: PULL** them out.
+- The number on each note is the **button** to press, counting from 1 nearest your chin.
+- Chord labels and the backing band move into C too, so they match your box.
+- The right note in any octave counts, because boxes differ by an octave between makers.
+- The listener also hears a note **change** with no attack (letting go of one button as you press the next), and a **re-press** of the same button. That's the `pitchOnsets` option in `pitch.js`, which is only turned on in accordion mode.
+
+`accordion.js` holds the button layout (button 3 push is the home note; the C scale is 3↑ 3↓ 4↑ 4↓ 5↑ 5↓ 6↓ 6↑) and `fitTune()`, which picks the transposition and octave, then the button and bellows direction for each note. When a note is on two buttons (G is 1 pull and 2 push on a C box), it keeps the bellows going the same way as the note before.
+
 ### The backing band (`band.js`)
 
 All audio is synthesized live with Web Audio through a subtle wooden-room impulse reverb — zero audio files:
@@ -66,6 +78,7 @@ All audio is synthesized live with Web Audio through a subtle wooden-room impuls
 | `band.js` | Web Audio session band, Karplus-Strong acoustic guitar synth, formant fiddle, wooden room reverb, and floorboard foot-taps. |
 | `app.js` + `index.html` | Practice mode UI, 12-fret fretboard, tab with chords/pick arrows, A–B bar loops, 6-string tuner, latency calibration, and ABC importer. |
 | `game.js` + `game.html` | Kitchen Party rhythm highway, vibrating strings & spark particles, Watch Demo mode, Pause/Resume, Free Play, speed control, miss heatmaps, and Practice deep-links. |
+| `accordion.js` | One-row accordion layout, `fitTune()` (transpose a tune onto the box and give each note a button and push/pull), and chord-name transposing. |
 | `build.py` | Bundles each page into standalone UTF-8 single-file HTML (`trad-tune-follower.html` and `kitchen-party-game.html`). |
 | `test/` | `node test/test.js` runs unit tests, 37 single-note checks, all 27 tunes × 3 tempos (81 runs) via Karplus-Strong synthetic guitar (`test/synth.js`), and wrong-note rejection tests. |
 
@@ -75,8 +88,11 @@ Run the automated test suite and rebuild the single-file bundles:
 
 ```bash
 node test/test.js
+node test/accordion-test.js     # add --quick for one tempo only
 python build.py
 ```
+
+Accordion test (synthetic two-reed accordion audio from `test/accordion-synth.js`, with legato note changes, re-pressed repeats and bellows turnarounds): all 27 tunes fit a C box with no missing notes, and **14,826 of 14,832** notes are judged right at 60, 90 and 120 bpm (**4,944 of 4,944** at 90 bpm with very "wet" 30-cent reed tuning).
 
 Latest test results (synthetic Karplus-Strong guitar audio):
 - Unit tests (zero-growth matching, multi-event batching, `needPitch: false`, ABC safety/key changes/pickups, hornpipe swing, DADGAD remapping, pick directions, backup export/import): **all passed**.

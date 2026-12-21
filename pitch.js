@@ -304,6 +304,10 @@
       this.win = opts.win ?? 3072;           // samples compared before and after
       this.minBrightness = opts.minBrightness ?? 0.1; // see "bright" below
       this.needPitch = opts.needPitch ?? true; // set false when tuner display isn't shown
+      // Accordion (and other held-note instruments): a note can change with no
+      // "pick" at all, when one button is let go as the next is pressed. With
+      // pitchOnsets on, a change in the steady pitch also counts as a new note.
+      this.pitchOnsets = opts.pitchOnsets ?? false;
       this.block = 256;
       this.noteOpts = opts.noteOpts || {};
       this.reset();
@@ -314,6 +318,12 @@
       this.lastAbs = null;       // absolute sample index of the last buffer end
       this.lastOnsetAbs = -1e9;
       this.pending = [];         // picks waiting for enough sound to analyse
+      this.held = null;          // pitchOnsets: the note currently being held
+      this.lHist = [];           // pitchOnsets: recent block loudness, for re-presses
+      this.sure = new Set();     // pitchOnsets: onsets that are certainly new notes
+      this.heldAt = new Map();   // pitchOnsets: the note being held at each pick-style onset
+      this.lastEv = null;        // pitchOnsets: the last note reported
+      this.cand = null;          // pitchOnsets: a new pitch waiting to be confirmed
     }
     process(buf, sampleRate, time) {
       const endAbs = Math.round(time * sampleRate);   // sample number at buf's end
@@ -351,18 +361,71 @@
         const brightJump = e > this.onsetRatio * 0.8 * base + 1e-4 && baseB > 0 && bright > 1.45 * baseB;
         const isOnset = en > this.gate && (sharpJump || brightJump) && bright > this.minBrightness &&
                         b - this.lastOnsetAbs > 0.07 * sampleRate;
-        if (isOnset) { this.lastOnsetAbs = b; this.pending.push(b); }
+        // Held-note instruments repeat a note by letting go and pressing again:
+        // a short dip in loudness, then the sound comes back with no sharp edge.
+        let reAttack = false, recentDip = false;
+        if (this.pitchOnsets) {
+          this.lHist = this.lHist || [];
+          this.lHist.push(en);
+          if (this.lHist.length > 24) this.lHist.shift();
+          const n = this.lHist.length;
+          if (n >= 16) {
+            const before = Math.max(...this.lHist.slice(0, n - 8));   // the note before (~40-125 ms ago)
+            const dip = Math.min(...this.lHist.slice(n - 8, n - 1));   // the last ~40 ms
+            recentDip = before > this.gate && dip < 0.15 * before;
+            reAttack = recentDip && en > 0.6 * before && en > 4 * dip;
+          }
+        }
+        if (!isOnset && reAttack && en > this.gate && b - this.lastOnsetAbs > 0.07 * sampleRate) {
+          // Report the moment the sound came back: the first block above the dip.
+          this.lastOnsetAbs = b; this.pending.push(b);
+          this.sure.add(b);
+        } else if (isOnset) {
+          this.lastOnsetAbs = b; this.pending.push(b);
+          if (this.pitchOnsets && recentDip) this.sure.add(b);
+          else if (this.pitchOnsets && this.held !== null) this.heldAt.set(b, this.held);
+        }
       }
       this.lastAbs = endAbs;
+
+      // (a2) Pitch-change onsets, for held-note instruments (see pitchOnsets).
+      // Every call, read the steady pitch of the last 2048 samples. When a NEW
+      // pitch shows up in three readings in a row, the note changed. The change
+      // happened about half a window before the first of those readings, so
+      // that's the onset time we report. Needing three readings stops a
+      // momentary octave slip by the tuner from counting as a new note.
+      if (this.pitchOnsets) {
+        const p = level > this.gate ? detectPitch(buf.subarray(buf.length - 2048), sampleRate) : null;
+        const m = p ? Math.round(freqToMidi(p.freq)) : null;
+        if (m === null) { if (level <= this.gate) this.held = null; this.cand = null; }
+        else if (m === this.held) this.cand = null;
+        else if (this.cand && this.cand.midi === m) {
+          if (++this.cand.n === 3) {
+            const on = this.cand.abs;
+            this.held = m;
+            // If a pick-style onset already caught this note, the duplicate is
+            // dropped when the two are analysed (see "same note twice" below).
+            this.pending.push(on); this.sure.add(on); this.pending.sort((x, y) => x - y);
+          }
+        } else this.cand = { midi: m, n: 1, abs: endAbs - (this.pitchLag ?? 1024) };
+      }
 
       // (b) Analyse picks that now have enough sound after them.
       const gapPre = Math.round(0.005 * sampleRate), gapPost = Math.round(0.008 * sampleRate);
       while (this.pending.length && this.pending[0] + gapPost + this.win <= endAbs) {
         const on = this.pending.shift();
+        const sure = this.sure.delete(on), heldThen = this.heldAt.get(on);
+        this.heldAt.delete(on);
         const pre = toIdx(on - gapPre - this.win), post = toIdx(on + gapPost);
         if (pre < 0) continue;                            // buffer too short; skip
         const { midi, scores, grew } = bestNote(buf, pre, post, this.win, sampleRate, this.noteOpts);
         if (scores[midi] < 1e-4) continue;                 // nothing really new: a knock, not a note
+        // pitchOnsets: a "pick" that turns out to be the note already being held,
+        // with no break in the sound, is just the reeds' natural wobble.
+        if (this.pitchOnsets && !sure && heldThen !== undefined && midi === heldThen) continue;
+        // pitchOnsets: same note twice within 0.1 s is one note found two ways.
+        if (this.pitchOnsets && this.lastEv && on - this.lastEv.abs < 0.1 * sampleRate && this.lastEv.midi === midi) continue;
+        this.lastEv = { abs: on, midi };
         events.push({ midi, name: noteName(midi), time: on / sampleRate, scores, grew });
       }
 

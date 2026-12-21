@@ -339,6 +339,12 @@ details p{max-width:74ch;margin:0 0 10px}
         <label class="pill-chk" title="Click any level card to watch an automated acoustic demo (no mic needed)"><input type="checkbox" id="demoPick"><i class="dot"></i>Demo mode</label>
         <button type="button" id="micCheck" class="mini" title="Check the game can hear your guitar">🎤 Mic check</button>
         <label class="pill-chk" title="Unlock every tune and Session Set immediately"><input type="checkbox" id="freePlay"><i class="dot"></i>Free play</label>
+        <span class="opt-grp" title="Accordion mode shows button numbers, with push notes on the top lane and pull notes on the bottom">Instrument
+          <select id="instSel" aria-label="Instrument">
+            <option value="guitar">Guitar</option>
+            <option value="accordion">Accordion (C box)</option>
+          </select>
+        </span>
         <span class="opt-grp">Rounds
           <select id="roundsSel" aria-label="Times through each tune">
             <option value="0" selected>Auto</option>
@@ -465,6 +471,7 @@ details p{max-width:74ch;margin:0 0 10px}
 <script src="tunes.js"></script>
 <script src="miccheck.js"></script>
 <script src="band.js"></script>
+<script src="accordion.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

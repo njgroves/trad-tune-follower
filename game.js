@@ -125,6 +125,15 @@
   // One colour per string, top (high e) to bottom (low E).
   const STRING_COL = ['#f2b45a', '#e8781a', '#e0605a', '#7fbf6a', '#59a9cf', '#b393db'];
 
+  // Accordion mode (accordion.js): two lanes instead of six strings. The top
+  // lane is PUSH (bellows in), the bottom lane is PULL (bellows out), and the
+  // number on each note is the button to press (1 = nearest your chin).
+  const ACC = window.TradAccordion;
+  const ACC_LANES = ['PUSH', 'PULL'];
+  const ACC_COL = ['#e0605a', '#7fc4e8'];
+  const ACC_BOX = 'C';
+  const isAcc = () => G.instrument === 'accordion';
+
   // ---- Saved progress + shared hardware settings ----
   const KEY = 'trad-game-v1';
   const shared = T.loadShared();
@@ -133,7 +142,8 @@
     freePlay: false, speed: 1, rounds: 0,
     mix: { drum: 0.8, chords: 0.6, melody: 0.8, crowd: 0.35, click: 0 }, melodyMode: 'hits',
     sens: shared.sens, lat: shared.lat, oct: shared.oct,
-    tuning: shared.tuning, capo: shared.capo, swing: shared.swing
+    tuning: shared.tuning, capo: shared.capo, swing: shared.swing,
+    instrument: 'guitar'
   };
   try {
     const saved = JSON.parse(localStorage.getItem(KEY)) || {};
@@ -440,7 +450,7 @@
         si,
         vx: Math.cos(ang) * spd,
         vy: Math.sin(ang) * spd,
-        col: i % 2 === 0 ? '#ffe08a' : STRING_COL[si],
+        col: i % 2 === 0 ? '#ffe08a' : (r.acc ? ACC_COL : STRING_COL)[si],
         r: (perfect ? 2.4 : 1.8) + Math.random() * 1.8,
         t: now
       });
@@ -499,7 +509,8 @@
     const sd = 60 / playBpm / tune.slotsPerBeat;
     const beat = sd * tune.slotsPerBeat;
     const swing = !!(G.swing && tune.swing);
-    const capo = G.capo || 0;
+    const acc = isAcc();
+    const capo = acc ? 0 : (G.capo || 0);
 
     const notes = [];
     const bars = [];
@@ -562,9 +573,32 @@
       }
     });
 
+    // Accordion: move each tune onto the box's buttons (accordion.js). A
+    // Session Set can mix keys, so each tune is fitted on its own. Lane 0 is
+    // push and lane 1 is pull; `fret` holds the button number to show.
+    let accBars = bars;
+    if (acc) {
+      const shiftOf = {};
+      for (const tid of new Set(notes.map(n => segments[n.segIdx].tuneId))) {
+        const mine = notes.filter(n => segments[n.segIdx].tuneId === tid);
+        const fit = ACC.fitTune(mine, ACC_BOX, tuneById(tid));
+        shiftOf[tid] = fit.shift;
+        mine.forEach((n, k) => {
+          const f = fit.notes[k];
+          n.midi = f.midi; n.si = f.dir === 'pull' ? 1 : 0; n.fret = f.button || '?'; n.moved = f.moved;
+        });
+      }
+      // Chords follow the tune into the box's key, for the band and the labels.
+      barMeta.forEach(bm => { bm.chords = bm.chords.map(([sl, nm]) => [sl, ACC.transposeChord(nm, shiftOf[bm.tuneId])]); });
+      accBars = bars.map((b, i) => Object.assign({}, b, { chords: barMeta[i].chords.map(c => c.slice()) }));
+    }
+
     const maxMidi = notes.length ? Math.max(...notes.map(n => n.midi)) : 76;
     const minMidi = notes.length ? Math.min(...notes.map(n => n.midi)) : 40;
-    listener.noteOpts = { lo: Math.max(36, minMidi - 2), hi: Math.min(96, maxMidi + 12) };
+    // Accordion boxes differ by an octave between makers, so listen wide.
+    listener.noteOpts = acc ? { lo: 40, hi: 100 } : { lo: Math.max(36, minMidi - 2), hi: Math.min(96, maxMidi + 12) };
+    listener.pitchOnsets = acc;
+    listener.reset();
 
     // Pre-warm Karplus-Strong guitar buffers & room IR BEFORE capturing the audio clock
     // so the very first beat starts cleanly with zero synthesis stall.
@@ -584,7 +618,7 @@
     });
 
     run = {
-      tune, playBpm, rounds, swing, capo, notes, bars, barMeta, segments, totalSlots: slots, demo: isDemo,
+      tune, playBpm, rounds, swing, capo, notes, bars: accBars, barMeta, segments, totalSlots: slots, demo: isDemo, acc,
       sd, beat, begin, t0, judged: 0, demoBooked: 0, score: 0, streak: 0, bestStreak: 0, mult: 1,
       perfect: 0, good: 0, miss: 0, fx: [], sparks: [], strVib: [-9, -9, -9, -9, -9, -9],
       callout: null,
@@ -596,7 +630,7 @@
       echoes: []
     };
     scheduleBandForRun(run, 0, begin);
-    $('lvlTune').textContent = `${tune.name}${capo ? ` · Capo ${capo}` : ''}`;
+    $('lvlTune').textContent = `${tune.name}${acc ? ` · ${ACC_BOX} box` : capo ? ` · Capo ${capo}` : ''}`;
     $('lvlName').textContent = `${isDemo ? 'Demo · ' : ''}${level.name} (${playBpm} bpm${!level.fixedRepeat && rounds > 1 ? ` · ${rounds}×` : ''})`;
     $('pauseBtn').innerHTML = 'Pause <kbd>P</kbd>';
     $('pauseBtn').disabled = false;
@@ -674,7 +708,7 @@
       for (let k = run.judged; k < run.notes.length; k++) {
         const n = run.notes[k];
         if (n.due - 0.065 > t) break;
-        if (!n.state && Math.abs(t - n.due) <= 0.065 && P.matches(ev, n.midi, G.oct)) {
+        if (!n.state && Math.abs(t - n.due) <= 0.065 && P.matches(ev, n.midi, G.oct || run.acc)) {
           dueRightNow = true; break;
         }
       }
@@ -685,7 +719,7 @@
       const n = run.notes[k];
       if (n.due - early > t) break;
       if (n.state || t > n.due + late) continue;
-      if (P.matches(ev, n.midi, G.oct)) {
+      if (P.matches(ev, n.midi, G.oct || run.acc)) {
         const off = t - n.due;
         const perfect = Math.abs(off) <= PERFECT;
         n.state = perfect ? 'perfect' : 'good';
@@ -788,11 +822,13 @@
     }
 
     const railH = 26;
-    const top = railH + 10, laneH = (H - top - 14) / 6;
+    const nLanes = r.acc ? 2 : 6;
+    const laneCol = r.acc ? ACC_COL : STRING_COL;
+    const top = railH + 10, laneH = (H - top - 14) / nLanes;
     const hitX = Math.max(90, W * 0.14);
     const pps = (W - hitX) / lookaheadFor(r.sd);
     const xAt = time => hitX + (time - now) * pps;
-    const strings = currentTuning().labels;
+    const strings = r.acc ? ACC_LANES : currentTuning().labels;
 
     // Board, multiplier energy glow (x3 / x4), and top chord/section rail.
     g2.clearRect(0, 0, W, H);
@@ -811,7 +847,7 @@
     g2.fillRect(0, 0, W, railH);
 
     // Subtle alternating lane shading so the 6 strings read effortlessly at speed.
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < nLanes; i++) {
       if (i % 2 === 1) {
         g2.fillStyle = 'rgba(0,0,0,.11)';
         g2.fillRect(0, top + laneH * i, W, laneH);
@@ -858,7 +894,7 @@
     strings.forEach((s, i) => {
       const y = top + laneH * (i + 0.5);
       const vibAge = now - r.strVib[i];
-      const baseThick = 1 + i * 0.7;
+      const baseThick = r.acc ? 2.5 : 1 + i * 0.7;
       if (vibAge >= 0 && vibAge < 0.26) {
         const env = 1 - vibAge / 0.26;
         const amp = env * 5.2 * Math.sin(vibAge * (44 - i * 3) * Math.PI * 2);
@@ -867,9 +903,9 @@
         g2.moveTo(0, y);
         g2.lineTo(hitX, y);
         g2.quadraticCurveTo((hitX + W) * 0.5, y + amp, W, y);
-        g2.strokeStyle = STRING_COL[i];
+        g2.strokeStyle = laneCol[i];
         g2.lineWidth = baseThick + env * 1.4;
-        g2.shadowColor = STRING_COL[i];
+        g2.shadowColor = laneCol[i];
         g2.shadowBlur = 8 * env;
         g2.stroke();
         g2.restore();
@@ -878,9 +914,9 @@
         g2.fillRect(0, y - baseThick * 0.5, W, baseThick);
       }
       g2.fillStyle = '#160e0a';
-      g2.beginPath(); g2.arc(26, y, 14, 0, Math.PI * 2); g2.fill();
-      g2.fillStyle = STRING_COL[i];
-      g2.font = '800 18px Archivo, sans-serif';
+      g2.beginPath(); g2.arc(26, y, r.acc ? 22 : 14, 0, Math.PI * 2); g2.fill();
+      g2.fillStyle = laneCol[i];
+      g2.font = r.acc ? '800 12px Archivo, sans-serif' : '800 18px Archivo, sans-serif';
       g2.textAlign = 'center'; g2.textBaseline = 'middle';
       g2.fillText(s, 26, y + 1);
     });
@@ -891,7 +927,7 @@
     g2.fillRect(hitX - 2.5, top - 4, 5, H - top - 4);
     g2.shadowBlur = 0;
     const R = Math.min(19, laneH * 0.36);
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < nLanes; i++) {
       const y = top + laneH * (i + 0.5);
       const vibAge = now - r.strVib[i];
       const pulse = vibAge >= 0 && vibAge < 0.2 ? (1 - vibAge / 0.2) : 0;
@@ -901,8 +937,8 @@
       g2.fillStyle = pulse > 0 ? `rgba(247,216,139,${(0.18 * pulse).toFixed(3)})` : 'rgba(18,11,7,.45)';
       g2.fill();
       g2.lineWidth = 2 + pulse * 1.5;
-      g2.strokeStyle = pulse > 0 ? STRING_COL[i] : 'rgba(229,184,92,.45)';
-      if (pulse > 0) { g2.shadowColor = STRING_COL[i]; g2.shadowBlur = 12 * pulse; }
+      g2.strokeStyle = pulse > 0 ? laneCol[i] : 'rgba(229,184,92,.45)';
+      if (pulse > 0) { g2.shadowColor = laneCol[i]; g2.shadowBlur = 12 * pulse; }
       g2.stroke();
       g2.restore();
     }
@@ -917,7 +953,7 @@
       const y = top + laneH * (n.si + 0.5);
       const hitAge = n.state && n.state !== 'miss' ? now - (n.hitAt = n.hitAt || now) : 0;
       if (hitAge > 0.25) continue;
-      const col = n.state === 'miss' ? '#6b5647' : STRING_COL[n.si];
+      const col = n.state === 'miss' ? '#6b5647' : laneCol[n.si];
       if (n.long && tail > R * 2.5 && n.state !== 'miss') {
         g2.fillStyle = col + '55';
         g2.fillRect(x, y - R * 0.3, tail - R, R * 0.6);
@@ -931,7 +967,7 @@
         g2.lineWidth = 4; g2.strokeStyle = col; g2.stroke();
         g2.fillStyle = col;
       } else {
-        if (n.fret >= 5 && n.state !== 'miss') {
+        if (!r.acc && n.fret >= 5 && n.state !== 'miss') {
           g2.beginPath(); g2.arc(x, y, rad + 3.5, 0, Math.PI * 2);
           g2.strokeStyle = 'rgba(246,235,221,.85)'; g2.lineWidth = 2; g2.stroke();
         }
@@ -977,7 +1013,7 @@
       if (activeTuneName !== r.lastHudTune) {
         if (r.lastHudTune) r.callout = { text: `NOW PLAYING · ${activeTuneName.toUpperCase()}`, col: '#8be2af', t: now };
         r.lastHudTune = activeTuneName;
-        $('lvlTune').textContent = `${activeTuneName}${r.capo ? ` · Capo ${r.capo}` : ''}`;
+        $('lvlTune').textContent = `${activeTuneName}${r.acc ? ` · ${ACC_BOX} box` : r.capo ? ` · Capo ${r.capo}` : ''}`;
       }
     }
 
@@ -1007,7 +1043,9 @@
     const countTarget = r.resumeUntil && now < r.resumeUntil ? r.resumeUntil : (now < r.begin ? r.begin : 0);
     if (countTarget) {
       const beatsLeft = Math.ceil((countTarget - now) / r.beat);
-      const readyTip = level.set ? level.desc : r.tune.tip;
+      const readyTip = r.acc
+        ? 'Numbers are buttons (1 = nearest your chin). Top lane: push the bellows in. Bottom lane: pull them out.'
+        : level.set ? level.desc : r.tune.tip;
       $('banner').innerHTML = now >= r.firstClick
         ? `<b>${beatsLeft}</b>`
         : `<b>Get ready</b><span class="small">${r.playBpm} bpm · ${readyTip}</span>`;
@@ -1195,6 +1233,8 @@
   capo.oninput = () => { G.capo = +capo.value; $('capoV').textContent = G.capo; save(); };
   $('oct').checked = G.oct; $('oct').onchange = e => { G.oct = e.target.checked; save(); };
   $('swing').checked = G.swing; $('swing').onchange = e => { G.swing = e.target.checked; save(); };
+  $('instSel').value = G.instrument === 'accordion' ? 'accordion' : 'guitar';
+  $('instSel').onchange = e => { G.instrument = e.target.value; save(); };
 
   // Export / Import progress backup
   $('exportBtn').onclick = () => {
