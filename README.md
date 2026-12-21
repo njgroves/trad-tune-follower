@@ -84,6 +84,10 @@ All audio is synthesized live with Web Audio through a subtle wooden-room impuls
 | `build.py` | Bundles each page into standalone UTF-8 single-file HTML (`trad-tune-follower.html` and `kitchen-party-game.html`). |
 | `test/` | `node test/test.js` runs unit tests, 37 single-note checks, all 27 tunes × 3 tempos (81 runs) via Karplus-Strong synthetic guitar (`test/synth.js`), and wrong-note rejection tests. |
 
+## Updating the live site
+
+The script tags in `index.html` and `game.html` end in `?v=DATE`. Change that value in both files whenever you change any `.js` file, so browsers fetch the new code instead of a cached copy.
+
 ## Verification
 
 Run the automated test suite and rebuild the single-file bundles:
