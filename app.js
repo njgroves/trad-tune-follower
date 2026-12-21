@@ -5,6 +5,10 @@
 // reports a new note, onNote() checks it against the tab and moves along.
 {
   const P = window.TradPitch, T = window.TradTunes, B = window.TradBand, F = window.TradFingers;
+  const A = window.TradAccordion;
+  // Accordion mode: a one-row, 10-button box in C (accordion.js does the maths).
+  const ACC_BOX = 'C';
+  const ACC_COL = { push: '#e0605a', pull: '#4fa3d1' };
   const $ = id => document.getElementById(id);
 
   // ---- Settings, remembered in this browser (hardware settings synced with Kitchen Party) ----
@@ -14,7 +18,8 @@
     tuneId: null, tune: 0, part: 0, mode: 'follow', bpm: {}, loop: false,
     accomp: 'band', picks: true, fingers: true, streak: {},
     sens: shared.sens, lat: shared.lat, oct: shared.oct,
-    tuning: shared.tuning, capo: shared.capo, swing: shared.swing
+    tuning: shared.tuning, capo: shared.capo, swing: shared.swing,
+    instrument: shared.instrument || 'guitar'
   };
   try {
     const saved = JSON.parse(localStorage.getItem(KEY)) || {};
@@ -26,8 +31,11 @@
   } catch (e) {}
   const save = () => {
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
-    T.saveShared({ sens: S.sens, lat: S.lat, oct: S.oct, tuning: S.tuning, capo: S.capo, swing: S.swing });
+    T.saveShared({ sens: S.sens, lat: S.lat, oct: S.oct, tuning: S.tuning, capo: S.capo, swing: S.swing, instrument: S.instrument });
   };
+  const isAcc = () => S.instrument === 'accordion';
+  // On the accordion, the right note in any octave counts (boxes differ by an octave).
+  const octOK = () => S.oct || isAcc();
 
   function currentTuning() { return T.TUNINGS[S.tuning] || T.TUNINGS.standard; }
   function stringLabel(si) {
@@ -43,6 +51,7 @@
   // ---- Current tune, laid out as one long list of notes ----
   let tune, allBars = [], bars = [], notes = [], totalSlots = 0;
   let anchors = [];   // planted fingers, from fingers.js
+  let accShift = 0;   // accordion mode: semitones the tune was moved to fit the box
   let barRange = null;     // optional [startBarNum, endBarNum] (1-based) for custom A-B looping
   let pendingRangeA = null;
   let cur = 0;             // index of the note we're waiting for
@@ -98,6 +107,21 @@
     anchors = F.plan(flat);
     anchors.forEach(a => { a.A = flat[a.from]; a.B = flat[a.to]; });
 
+    // Accordion: move the tune into the box's key and give every note a button
+    // and a bellows direction. Lane 0 is push and lane 1 is pull, and the
+    // chord names move with the tune so the band and labels match the box.
+    accShift = 0;
+    if (isAcc()) {
+      anchors = [];
+      const fit = A.fitTune(flat, ACC_BOX, tune);
+      accShift = fit.shift;
+      flat.forEach((n, k) => {
+        const f = fit.notes[k];
+        Object.assign(n, { soundingMidi: f.midi, midi: f.midi, button: f.button || '?', dir: f.dir || 'push', si: f.dir === 'pull' ? 1 : 0, moved: f.moved, holds: [] });
+      });
+      allBars.forEach(b => { b.chords = b.chords.map(([sl, nm]) => [sl, A.transposeChord(nm, accShift)]); });
+    }
+
     // Clamp active A-B bar range if it's out of bounds.
     if (barRange) {
       const lo = Math.max(1, Math.min(allBars.length, barRange[0]));
@@ -130,14 +154,28 @@
     // Only listen for notes up to an octave above this tune's highest sounding note.
     const maxMidi = notes.length ? Math.max(...notes.map(n => n.soundingMidi)) : 76;
     const minMidi = notes.length ? Math.min(...notes.map(n => n.soundingMidi)) : 40;
-    listener.noteOpts = { lo: Math.max(36, minMidi - 2), hi: Math.min(96, maxMidi + 12) };
-    const extraMeta = [
+    listener.noteOpts = isAcc() ? { lo: 40, hi: 100 } : { lo: Math.max(36, minMidi - 2), hi: Math.min(96, maxMidi + 12) };
+    listener.pitchOnsets = isAcc();
+    const extraMeta = (isAcc() ? [
+      `${ACC_BOX} accordion${accShift ? ` (moved ${accShift > 0 ? 'up' : 'down'} ${Math.abs(accShift)} semitone${Math.abs(accShift) === 1 ? '' : 's'} into ${ACC_BOX})` : ''}`,
+      useSwing() ? 'Swing' : ''
+    ] : [
       S.tuning !== 'standard' ? currentTuning().name : '',
       S.capo ? `Capo ${S.capo}` : '',
       useSwing() ? 'Swing' : ''
-    ].filter(Boolean).join(' · ');
+    ]).filter(Boolean).join(' · ');
     $('meta').textContent = extraMeta ? `${tune.meta} · ${extraMeta}` : tune.meta;
-    $('tip').textContent = tune.tip;
+    const help = $('tabHelp');
+    if (help) {
+      help.dataset.guitar = help.dataset.guitar || help.textContent;
+      help.textContent = isAcc()
+        ? 'Tap any note to start from there (works in Follow me, Play in time, and Hear it). Click two bar numbers to practice an A–B loop. Red notes on the top line are push (bellows in), blue notes on the bottom line are pull (bellows out), and the number is the button.'
+        : help.dataset.guitar;
+    }
+    $('tip').textContent = isAcc()
+      ? 'Red = push the bellows in, blue = pull them out. The number is the button, counting from 1 nearest your chin.'
+      : tune.tip;
+    $('fb').setAttribute('aria-label', isAcc() ? 'Accordion buttons showing the current and upcoming notes' : 'Fretboard showing the current and upcoming notes');
     $('bpm').value = bpm();
     showSpeed();
     renderSetupChips();
@@ -149,7 +187,7 @@
   }
 
   function renderSetupChips() {
-    const chips = [
+    const chips = isAcc() ? [`Accordion · ${ACC_BOX} box`, `Delay ${S.lat} ms`] : [
       currentTuning().name,
       S.capo ? `Capo ${S.capo}` : 'No capo',
       `Delay ${S.lat} ms`,
@@ -172,7 +210,10 @@
 
   // ---- Drawing the tab: each bar is a box with 6 lines, chord names, and note pills ----
   function renderTab() {
-    $('tab').classList.toggle('hide-picks', !S.picks);
+    const acc = isAcc();
+    $('tab').classList.toggle('hide-picks', !S.picks && !acc);
+    $('tab').classList.toggle('acc', acc);
+    const laneTop = si => acc ? (si ? 75 : 25) : si * 20;
     // Map active notes back by 1-based bar number for easy rendering of the whole part with muted out-of-range bars.
     const activeByNum = new Map(bars.map(b => [b.num, b]));
     $('tab').innerHTML = allBars.map((b, i) => {
@@ -187,14 +228,17 @@
       const notesList = act ? act.instNotes : b.notes;
       const notesHtml = notesList.map(n => {
         const idAttr = act ? ` id="n${n.k}" data-k="${n.k}"` : ' disabled';
+        if (acc) {
+          return `<button type="button" class="nt ${n.dir}"${idAttr} style="left:calc(14px + ${n.slot / b.slots} * (100% - 28px));top:${laneTop(n.si)}%" aria-label="Button ${n.button}, ${n.dir}">${n.button}</button>`;
+        }
         const fg = S.fingers && n.finger ? `<span class="fg">${n.finger}</span>` : '';
         return `<button type="button" class="nt"${idAttr} style="left:calc(14px + ${n.slot / b.slots} * (100% - 28px));top:${n.si * 20}%" aria-label="${stringLabel(n.si)} fret ${n.fret}${n.finger ? ', finger ' + n.finger : ''}"><span class="pk">${n.pick}</span>${n.fret}${fg}</button>`;
       }).join('');
       return `<div class="${cls}">` +
         (b.label ? `<span class="lab">${b.label}</span>` : '') +
         chordsHtml +
-        `<div class="lines">${[0, 1, 2, 3, 4, 5].map(s => `<i style="top:${s * 20}%"></i>`).join('')}` +
-        (S.fingers ? holdLines(i) : '') +
+        `<div class="lines">${(acc ? [0, 1] : [0, 1, 2, 3, 4, 5]).map(s => `<i class="${acc ? (s ? 'pull' : 'push') : ''}" style="top:${laneTop(s)}%"></i>`).join('')}` +
+        (S.fingers && !acc ? holdLines(i) : '') +
         notesHtml +
         `</div><button type="button" class="num${numSel ? ' sel' : ''}" data-bar="${b.num}" title="Click two bar numbers to loop a range">${b.num}</button></div>`;
     }).join('');
@@ -217,7 +261,7 @@
   function refreshNotes() {
     notes.forEach(n => {
       const el = $('n' + n.k);
-      if (el) el.className = 'nt' + (n.state ? ' ' + n.state : '') + (n.k === cur ? ' cur' : '');
+      if (el) el.className = 'nt' + (n.dir ? ' ' + n.dir : '') + (n.state ? ' ' + n.state : '') + (n.k === cur ? ' cur' : '');
     });
   }
   // Auto-follow: the page scrolls to keep the current note in view. But as
@@ -266,10 +310,26 @@
       $('nowNote').textContent = '';
       $('nowPick').textContent = '';
       $('nowPick').style.display = 'none';
-      $('fb').innerHTML = fretboard(null);
+      $('fb').innerHTML = isAcc() ? buttonsSvg(null) : fretboard(null);
       $('nextup').textContent = '';
       return;
     }
+    if (isAcc()) {
+      $('nowWhere').textContent = `Button ${n.button}`;
+      $('nowNote').textContent = P.noteName(n.soundingMidi).replace(/-?\d+$/, '');
+      $('nowPick').textContent = n.dir === 'pull' ? '← Pull out' : '→ Push in';
+      $('nowPick').style.display = '';
+      $('nowPick').style.background = ACC_COL[n.dir];
+      $('nowPick').style.color = '#fff';
+      $('fb').innerHTML = buttonsSvg(n, notes.slice(cur + 1, cur + 3));
+      if (!run && !analyser) $('nowLabel').textContent = 'Press Start listening, then play this';
+      else if (run && run.kind === 'follow') $('nowLabel').textContent = 'Play this next';
+      const after = notes.slice(cur + 1, cur + 4).map(m => `<b style="color:${ACC_COL[m.dir]}">${m.button} ${m.dir}</b>`).join(' · ');
+      const turn = notes[cur + 1] && notes[cur + 1].dir !== n.dir ? `<span class="keep">Bellows turn around after this note.</span>` : '';
+      $('nextup').innerHTML = (after ? `Then ${after}` : 'Last note') + turn;
+      return;
+    }
+    $('nowPick').style.background = ''; $('nowPick').style.color = '';
     $('nowWhere').textContent = n.fret === 0 ? `${stringLabel(n.si)}, open` :
       `${stringLabel(n.si)}, fret ${n.fret}` + (S.fingers ? ` · finger ${n.finger}` : '');
     $('nowNote').textContent = S.capo ? `${P.noteName(n.soundingMidi)} (shape ${P.noteName(n.midi)})` : P.noteName(n.midi);
@@ -287,6 +347,35 @@
         : `<span class="keep">Keep finger ${a.finger} planted: ${stringLabel(a.si)}, fret ${a.fret}.</span>`).join('');
     }
     $('nextup').innerHTML = (after ? `Then ${after}` : 'Last note') + keep;
+  }
+
+  // The accordion's 10 treble buttons in a row, button 1 (nearest your chin)
+  // on the left. Each button shows its push note over its pull note. The
+  // button to play now is filled red (push) or blue (pull); the next two are
+  // dashed rings in their bellows colour.
+  function buttonsSvg(n, upcoming = []) {
+    const box = A.BOXES[ACC_BOX];
+    const X0 = 72, GAP = 56, CY = 66, R = 21;
+    const nm = m => P.noteName(m).replace(/-?\d+$/, '');
+    let s = `<rect x="8" y="8" width="624" height="140" rx="14" fill="#2a1712" stroke="rgba(229,184,92,.3)"/>`;
+    s += `<text x="${X0 - 26}" y="${CY - 34}" font-size="11" font-weight="700" fill="#d8c6b2" opacity=".8">chin end</text>`;
+    A.LAYOUT.forEach(([push, pull], i) => {
+      const cx = X0 + 20 + GAP * i, b = i + 1;
+      const isCur = n && n.button === b;
+      const upIdx = upcoming.findIndex(u => u && u.button === b && !(isCur && u.dir === n.dir));
+      s += `<circle cx="${cx}" cy="${CY}" r="${R}" fill="${isCur ? ACC_COL[n.dir] : '#f3e6cc'}" stroke="${isCur ? '#fff3d6' : '#8a6a52'}" stroke-width="${isCur ? 3 : 1.5}"/>`;
+      if (upIdx >= 0 && !isCur) {
+        const u = upcoming[upIdx];
+        s += `<circle cx="${cx}" cy="${CY}" r="${R + 5}" fill="none" stroke="${ACC_COL[u.dir]}" stroke-width="3" stroke-dasharray="5 3" opacity="${upIdx === 0 ? 0.9 : 0.5}"/>`;
+      }
+      s += `<text x="${cx}" y="${CY + 6}" text-anchor="middle" font-size="17" font-weight="800" fill="${isCur ? '#fff' : '#2a1712'}">${b}</text>`;
+      s += `<text x="${cx}" y="${CY + 42}" text-anchor="middle" font-size="12" font-weight="700" fill="${ACC_COL.push}">${nm(box.home + push)}</text>`;
+      s += `<text x="${cx}" y="${CY + 55}" text-anchor="middle" font-size="12" font-weight="700" fill="${ACC_COL.pull}">${nm(box.home + pull)}</text>`;
+    });
+    s += `<text x="20" y="${CY + 42}" font-size="11" font-weight="800" fill="${ACC_COL.push}">push</text>`;
+    s += `<text x="20" y="${CY + 55}" font-size="11" font-weight="800" fill="${ACC_COL.pull}">pull</text>`;
+    if (n) s += `<text x="618" y="${CY - 34}" text-anchor="end" font-size="13" font-weight="800" fill="${ACC_COL[n.dir]}">${n.dir === 'pull' ? '← PULL' : '→ PUSH'}</text>`;
+    return s;
   }
 
   function fretboard(n, upcoming = []) {
@@ -539,7 +628,7 @@
   }
 
   // ---- The follower ----
-  const matches = (ev, n) => P.matches(ev, n.soundingMidi, S.oct);
+  const matches = (ev, n) => P.matches(ev, n.soundingMidi, octOK());
 
   const log = [];          // recent notes heard, for testing
   function onNote(ev) {
@@ -559,7 +648,7 @@
       if (!n) return;
       if (matches(ev, n)) {
         n.state = 'hit';
-        $('n' + n.k).className = 'nt hit';
+        $('n' + n.k).className = 'nt hit' + (n.dir ? ' ' + n.dir : '');
         say('ok', 'Yes');
         if (!run.startedAt) run.startedAt = ctx.currentTime;
         if (cur + 1 >= notes.length) { setCur(notes.length); finish(); }
@@ -567,9 +656,9 @@
       } else if (notes[cur + 1] && matches(ev, notes[cur + 1])) {
         // You played the note AFTER this one: mark this one missed and carry on.
         n.state = 'miss';
-        $('n' + n.k).className = 'nt miss';
+        $('n' + n.k).className = 'nt miss' + (n.dir ? ' ' + n.dir : '');
         notes[cur + 1].state = 'hit';
-        $('n' + notes[cur + 1].k).className = 'nt hit';
+        $('n' + notes[cur + 1].k).className = 'nt hit' + (notes[cur + 1].dir ? ' ' + notes[cur + 1].dir : '');
         say('ok', 'Skipped one; carrying on');
         if (cur + 2 >= notes.length) { setCur(notes.length); finish(); }
         else setCur(cur + 2);
@@ -592,7 +681,7 @@
         if (n.state || t > due + late) continue;     // already done, or its window passed
         if (matches(ev, n)) {
           n.state = 'hit'; n.off = t - due;
-          $('n' + n.k).className = 'nt hit';
+          $('n' + n.k).className = 'nt hit' + (n.dir ? ' ' + n.dir : '');
           say('ok', Math.abs(n.off) < 0.04 ? 'On the beat' : n.off < 0 ? `${Math.round(-n.off * 1000)} ms early` : `${Math.round(n.off * 1000)} ms late`);
           return;
         }
@@ -621,7 +710,7 @@
     if (run.kind === 'tempo') {
       while (run.judged < notes.length && now - S.lat / 1000 > run.start + (notes[run.judged].at - run.startSlot) * sd + late) {
         const n = notes[run.judged];
-        if (!n.state) { n.state = 'miss'; $('n' + n.k).className = 'nt miss'; }
+        if (!n.state) { n.state = 'miss'; $('n' + n.k).className = 'nt miss' + (n.dir ? ' ' + n.dir : ''); }
         run.judged++;
       }
     }
@@ -671,7 +760,7 @@
           beatsPerBar: tune.beatsPerBar,
           bars,
           swing: useSwing(),
-          transpose: S.capo || 0,
+          transpose: isAcc() ? 0 : (S.capo || 0),
           startSlot
         });
       } else if (S.accomp === 'click') {
@@ -687,7 +776,8 @@
         const nextAt = k + 1 < notes.length ? notes[k + 1].at : totalSlots;
         const dur = Math.max(0.22, (nextAt - n.at) * sd);
         const t = run.start + (n.at - startSlot) * sd;
-        if (run.band && run.band.guitar) run.band.guitar(n.soundingMidi, t, dur, 0.72, n.si);
+        if (isAcc()) reed(n.soundingMidi, t, dur);
+        else if (run.band && run.band.guitar) run.band.guitar(n.soundingMidi, t, dur, 0.72, n.si);
         else pluck(n.soundingMidi, t, dur);
       }
     }
@@ -712,6 +802,25 @@
     g.gain.exponentialRampToValueAtTime(0.0001, time + 0.04);
     o.connect(g); g.connect(bus); o.start(time); o.stop(time + 0.05);
   }
+  // A simple accordion voice for "Hear it": two slightly out-of-tune reeds
+  // (sawtooth waves a few cents apart, which gives the wobbly "wet" sound),
+  // softened by a low-pass filter, with a quick swell in and out.
+  function reed(midi, time, len) {
+    const f = P.midiToFreq(midi), g = ctx.createGain(), lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = Math.min(6000, f * 6);
+    const end = time + Math.max(0.12, len - 0.02);
+    g.gain.setValueAtTime(0.0001, time);
+    g.gain.exponentialRampToValueAtTime(0.11, time + 0.025);
+    g.gain.setValueAtTime(0.11, end - 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, end + 0.03);
+    [-6, 6].forEach(c => {
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = c;
+      o.connect(lp); o.start(time); o.stop(end + 0.05);
+    });
+    lp.connect(g); g.connect(run.bus);
+  }
+
   // Realistic Karplus-Strong plucked acoustic guitar (delegated to band.js).
   function pluck(midi, time, len) {
     if (B && B.pluck) { B.pluck(ctx, run.bus, midi, time, len, 0.52); return; }
@@ -967,6 +1076,8 @@
   $('calBtn').onclick = startCal;
   $('tuning').value = S.tuning;
   $('tuning').onchange = e => { S.tuning = e.target.value; save(); stopRun(); build(); if (analyser) startRun(S.mode); };
+  $('instSel').value = isAcc() ? 'accordion' : 'guitar';
+  $('instSel').onchange = e => { S.instrument = e.target.value; save(); stopRun(); build(); if (analyser) startRun(S.mode); };
   capo.value = S.capo || 0; $('capoV').textContent = S.capo || 0;
   capo.oninput = () => { S.capo = +capo.value; $('capoV').textContent = S.capo; save(); stopRun(); build(); if (analyser) startRun(S.mode); };
   $('oct').checked = S.oct; $('oct').onchange = e => { S.oct = e.target.checked; save(); };

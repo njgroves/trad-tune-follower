@@ -143,7 +143,7 @@
     mix: { drum: 0.8, chords: 0.6, melody: 0.8, crowd: 0.35, click: 0 }, melodyMode: 'hits',
     sens: shared.sens, lat: shared.lat, oct: shared.oct,
     tuning: shared.tuning, capo: shared.capo, swing: shared.swing,
-    instrument: 'guitar'
+    instrument: shared.instrument || 'guitar'
   };
   try {
     const saved = JSON.parse(localStorage.getItem(KEY)) || {};
@@ -152,7 +152,7 @@
   } catch (e) {}
   const save = () => {
     try { localStorage.setItem(KEY, JSON.stringify(G)); } catch (e) {}
-    T.saveShared({ sens: G.sens, lat: G.lat, oct: G.oct, tuning: G.tuning, capo: G.capo, swing: G.swing });
+    T.saveShared({ sens: G.sens, lat: G.lat, oct: G.oct, tuning: G.tuning, capo: G.capo, swing: G.swing, instrument: G.instrument });
   };
   // Level ids used to be "mussels-1" etc.; carry old scores over to the new names.
   for (const [k, v] of Object.entries(G.best)) {

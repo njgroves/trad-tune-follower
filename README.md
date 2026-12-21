@@ -53,6 +53,8 @@ Pick **Instrument → Accordion (C box)** on the game's level screen. Every tune
 - The right note in any octave counts, because boxes differ by an octave between makers.
 - The listener also hears a note **change** with no attack (letting go of one button as you press the next), and a **re-press** of the same button. That's the `pitchOnsets` option in `pitch.js`, which is only turned on in accordion mode.
 
+**Practice mode** has the same switch (Instrument, top right; the two pages share the setting). In accordion mode the tab has two lines, red notes for push and blue for pull, each labelled with its button. The fretboard is replaced by a picture of your 10 buttons with the push and pull note under each one: the button to play now is filled in its bellows colour, and the next two have dashed rings. "Play this next" says when the bellows turn around. Hear it plays a simple two-reed accordion sound in C, and Follow me and Play in time use the accordion listener.
+
 `accordion.js` holds the button layout (button 3 push is the home note; the C scale is 3↑ 3↓ 4↑ 4↓ 5↑ 5↓ 6↓ 6↑) and `fitTune()`, which picks the transposition and octave, then the button and bellows direction for each note. When a note is on two buttons (G is 1 pull and 2 push on a C box), it keeps the bellows going the same way as the note before.
 
 ### The backing band (`band.js`)
