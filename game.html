@@ -353,17 +353,9 @@ details p{max-width:74ch;margin:0 0 10px}
             <option value="3">3×</option>
           </select>
         </span>
-        <span class="opt-grp">Speed
-          <select id="speedSel" aria-label="Playback speed">
-            <option value="0.25">25%</option>
-            <option value="0.35">35%</option>
-            <option value="0.5">50%</option>
-            <option value="0.75">75%</option>
-            <option value="0.9">90%</option>
-            <option value="1" selected>100%</option>
-            <option value="1.1">110%</option>
-            <option value="1.25">125%</option>
-          </select>
+        <span class="opt-grp" title="Play any level slower or faster: 10% to 200% of its normal tempo">Speed
+          <input type="range" id="speedSel" min="10" max="200" step="5" aria-label="Playback speed in percent" style="width:120px">
+          <b id="speedV">100%</b>
         </span>
       </div>
     </div>
@@ -395,6 +387,9 @@ details p{max-width:74ch;margin:0 0 10px}
         <button type="button" id="quit">Levels <kbd>Esc</kbd></button>
         <button type="button" id="pauseBtn">Pause <kbd>P</kbd></button>
         <button type="button" id="retry">Restart <kbd>R</kbd></button>
+        <button type="button" id="slowerBtn" title="10% slower, restarts the level ([ key)">Slower <kbd>[</kbd></button>
+        <span class="small" id="playSpeed">100%</span>
+        <button type="button" id="fasterBtn" title="10% faster, restarts the level (] key)">Faster <kbd>]</kbd></button>
         <button type="button" id="mixerToggle" aria-expanded="false">Mixer</button>
       </div>
       <div class="ctl-right">
@@ -466,12 +461,12 @@ details p{max-width:74ch;margin:0 0 10px}
   </details>
 </main>
 
-<script src="pitch.js?v=20261221b"></script>
-<script src="abc.js?v=20261221b"></script>
-<script src="tunes.js?v=20261221b"></script>
-<script src="miccheck.js?v=20261221b"></script>
-<script src="band.js?v=20261221b"></script>
-<script src="accordion.js?v=20261221b"></script>
-<script src="game.js?v=20261221b"></script>
+<script src="pitch.js?v=20261221c"></script>
+<script src="abc.js?v=20261221c"></script>
+<script src="tunes.js?v=20261221c"></script>
+<script src="miccheck.js?v=20261221c"></script>
+<script src="band.js?v=20261221c"></script>
+<script src="accordion.js?v=20261221c"></script>
+<script src="game.js?v=20261221c"></script>
 </body>
 </html>

@@ -31,7 +31,7 @@ A Guitar Hero / Rocksmith-style sideways scrolling tab highway for real acoustic
 - Six colour-coded strings (`e B G D A E`, adapting to Drop D / DADGAD) run left-to-right like tab. Open strings (`0`) render as crisp hollow rings, fretted notes as solid pills, and high-position shifts (`fret 5+`) carry a bright outer halo.
 - Pluck each note as it crosses the glowing brass hit line. Hit strings physically vibrate with golden spark bursts, and streaks at `×3`/`×4` light up the highway.
 - **Watch demo** lets you preview how the highway plays and sounds (including a **"Click any level to watch demo"** toggle) without needing a microphone.
-- **Free play (unlock all)**, **Rounds (`Auto 2×–3×` / `1×` / `2×` / `3×`)**, and **Speed (`50%–125%`)** let you pick tune length and pace freely.
+- **Free play (unlock all)** is on by default, so every tune and level is open. **Rounds (`Auto 2×–3×` / `1×` / `2×` / `3×`)** and a **Speed slider (10%–200%)** let you pick tune length and pace. During a level, **Slower / Faster** (or the `[` and `]` keys) change the speed by 10% and restart the level.
 - **Session Sets (Medleys)**: 4 seamless multi-tune medleys (~2.5–3.5 minutes each, played back-to-back without stopping): *Kitchen Polka Set*, *Classic Jig Set* (*Washerwoman → Kesh → Morrison's*), *Swung Hornpipe Set*, and the *Grand Reel Boss Set* (*Silver Spear → Cooley's → The Mason's Apron*).
 - **Pause / Resume (`P`)** stops the band cleanly and resumes with a 1-bar count-in.
 - **Post-run miss heatmap & Practice drill link**: shows bar-by-bar accuracy and links directly to Practice mode pre-loaded on the exact bars you missed.

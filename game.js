@@ -150,6 +150,9 @@
     Object.assign(G, saved, { mix: Object.assign(G.mix, saved.mix || {}) });
     Object.assign(G, T.loadShared());
   } catch (e) {}
+  // Free play (every tune and level open) is now on by default. Switch it on
+  // once for players who saved before that change; the checkbox still works.
+  if (!G.freePlayDefault) { G.freePlay = true; G.freePlayDefault = true; }
   const save = () => {
     try { localStorage.setItem(KEY, JSON.stringify(G)); } catch (e) {}
     T.saveShared({ sens: G.sens, lat: G.lat, oct: G.oct, tuning: G.tuning, capo: G.capo, swing: G.swing, instrument: G.instrument });
@@ -161,7 +164,7 @@
   }
   const unlocked = lv => G.freePlay || !lv.needs || passes((G.best[lv.needs] || {}).grade);
   const currentTuning = () => T.TUNINGS[G.tuning] || T.TUNINGS.standard;
-  const effectiveBpm = lv => Math.max(15, Math.round(lv.bpm * (G.speed || 1)));
+  const effectiveBpm = lv => Math.max(10, Math.round(lv.bpm * (G.speed || 1)));
   const effectiveRounds = lv => lv.fixedRepeat ? (lv.repeat || 1) : (G.rounds ? G.rounds : (lv.repeat || 1));
   const levelGroupName = lv => lv.set ? lv.setName : (tuneById(lv.tune) ? tuneById(lv.tune).name : lv.tune);
   function estDurationStr(lv) {
@@ -1200,13 +1203,28 @@
   $('freePlay').onchange = e => { G.freePlay = e.target.checked; save(); renderMenu(); };
   $('roundsSel').value = String(G.rounds || 0);
   $('roundsSel').onchange = e => { G.rounds = +e.target.value || 0; save(); renderMenu(); };
-  $('speedSel').value = String(G.speed || 1);
-  $('speedSel').onchange = e => { G.speed = +e.target.value || 1; save(); renderMenu(); };
+  // Speed: one setting for every level, 10% to 200% of the level's own tempo.
+  // The menu slider sets it; Slower / Faster (or [ and ]) change it mid-game
+  // and restart the level at the new speed.
+  const showSpeedVal = () => {
+    const pct = Math.round((G.speed || 1) * 100);
+    $('speedSel').value = pct; $('speedV').textContent = pct + '%'; $('playSpeed').textContent = pct + '%';
+  };
+  const setSpeed = pct => {
+    G.speed = Math.max(0.1, Math.min(2, Math.round(pct / 5) * 5 / 100));
+    save(); showSpeedVal();
+  };
+  showSpeedVal();
+  $('speedSel').oninput = e => { setSpeed(+e.target.value); renderMenu(); };
+  const nudgeSpeed = d => { setSpeed(Math.round((G.speed || 1) * 100) + d); if (run) start(); };
+  $('slowerBtn').onclick = () => nudgeSpeed(-10);
+  $('fasterBtn').onclick = () => nudgeSpeed(10);
 
   document.addEventListener('keydown', e => {
     if (e.target.matches('input,select,textarea')) return;
     const playing = $('play').style.display === 'block';
     if (e.key === 'Escape' && playing) toMenu();
+    else if ((e.key === '[' || e.key === ']') && playing) { e.preventDefault(); nudgeSpeed(e.key === '[' ? -10 : 10); }
     else if ((e.key === 'p' || e.key === 'P') && playing && run && !run.done) { e.preventDefault(); togglePause(); }
     else if ((e.key === ' ' || e.key === 'r' || e.key === 'R') && playing && (!run || run.done || e.key !== ' ')) { e.preventDefault(); start(); }
     else if (e.key === ' ' && !playing) {
