@@ -45,10 +45,10 @@ A Guitar Hero / Rocksmith-style sideways scrolling tab highway for real acoustic
 
 ### Accordion mode (one-row, 10-button box in C)
 
-Pick **Instrument → Accordion (C box)** on the game's level screen. Every tune is moved into C (a one-row box only has the notes of its own key) and each note shows on one of two lanes:
+Pick **Instrument → Accordion (C box)** on the game's level screen. Every tune is moved into C (a one-row box only has the notes of its own key), and the highway has **one lane per button**, like the guitar's string lanes:
 
-- **Top lane, red: PUSH** the bellows in. **Bottom lane, blue: PULL** them out.
-- The number on each note is the **button** to press, counting from 1 nearest your chin.
+- Button 1 (nearest your chin) is the top lane and button 10 the bottom, the way the box sits when you hold it.
+- **Red notes with → mean PUSH** the bellows in. **Blue notes with ← mean PULL** them out.
 - Chord labels and the backing band move into C too, so they match your box.
 - The right note in any octave counts, because boxes differ by an octave between makers.
 - The listener also hears a note **change** with no attack (letting go of one button as you press the next), and a **re-press** of the same button. That's the `pitchOnsets` option in `pitch.js`, which is only turned on in accordion mode.

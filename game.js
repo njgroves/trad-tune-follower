@@ -125,12 +125,15 @@
   // One colour per string, top (high e) to bottom (low E).
   const STRING_COL = ['#f2b45a', '#e8781a', '#e0605a', '#7fbf6a', '#59a9cf', '#b393db'];
 
-  // Accordion mode (accordion.js): two lanes instead of six strings. The top
-  // lane is PUSH (bellows in), the bottom lane is PULL (bellows out), and the
-  // number on each note is the button to press (1 = nearest your chin).
+  // Accordion mode (accordion.js): ten lanes instead of six strings, one per
+  // button, with button 1 (nearest your chin) at the top, just as the box sits
+  // when you hold it. A note's colour and arrow give the bellows direction:
+  // red → means PUSH (bellows in), blue ← means PULL (bellows out).
   const ACC = window.TradAccordion;
-  const ACC_LANES = ['PUSH', 'PULL'];
-  const ACC_COL = ['#e0605a', '#7fc4e8'];
+  const ACC_LANES = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'];
+  const ACC_COL = ['#e0605a', '#7fc4e8'];               // [push, pull]
+  const ACC_LANE_COL = Array(10).fill('#f3e6cc');       // cream, like the buttons
+  const accCol = n => ACC_COL[n.dir === 'pull' ? 1 : 0];
   const ACC_BOX = 'C';
   const isAcc = () => G.instrument === 'accordion';
 
@@ -453,7 +456,7 @@
         si,
         vx: Math.cos(ang) * spd,
         vy: Math.sin(ang) * spd,
-        col: i % 2 === 0 ? '#ffe08a' : (r.acc ? ACC_COL : STRING_COL)[si],
+        col: i % 2 === 0 ? '#ffe08a' : (r.acc ? ACC_LANE_COL : STRING_COL)[si],
         r: (perfect ? 2.4 : 1.8) + Math.random() * 1.8,
         t: now
       });
@@ -588,7 +591,7 @@
         shiftOf[tid] = fit.shift;
         mine.forEach((n, k) => {
           const f = fit.notes[k];
-          n.midi = f.midi; n.si = f.dir === 'pull' ? 1 : 0; n.fret = f.button || '?'; n.moved = f.moved;
+          n.midi = f.midi; n.si = (f.button || 1) - 1; n.dir = f.dir || 'push'; n.fret = n.dir === 'pull' ? '←' : '→'; n.moved = f.moved;
         });
       }
       // Chords follow the tune into the box's key, for the band and the labels.
@@ -623,7 +626,7 @@
     run = {
       tune, playBpm, rounds, swing, capo, notes, bars: accBars, barMeta, segments, totalSlots: slots, demo: isDemo, acc,
       sd, beat, begin, t0, judged: 0, demoBooked: 0, score: 0, streak: 0, bestStreak: 0, mult: 1,
-      perfect: 0, good: 0, miss: 0, fx: [], sparks: [], strVib: [-9, -9, -9, -9, -9, -9],
+      perfect: 0, good: 0, miss: 0, fx: [], sparks: [], strVib: Array(10).fill(-9),
       callout: null,
       end: notes[notes.length - 1].due + notes[notes.length - 1].len + 0.6,
       bus: null, band: null,
@@ -825,8 +828,8 @@
     }
 
     const railH = 26;
-    const nLanes = r.acc ? 2 : 6;
-    const laneCol = r.acc ? ACC_COL : STRING_COL;
+    const nLanes = r.acc ? 10 : 6;
+    const laneCol = r.acc ? ACC_LANE_COL : STRING_COL;
     const top = railH + 10, laneH = (H - top - 14) / nLanes;
     const hitX = Math.max(90, W * 0.14);
     const pps = (W - hitX) / lookaheadFor(r.sd);
@@ -897,7 +900,7 @@
     strings.forEach((s, i) => {
       const y = top + laneH * (i + 0.5);
       const vibAge = now - r.strVib[i];
-      const baseThick = r.acc ? 2.5 : 1 + i * 0.7;
+      const baseThick = r.acc ? 1.6 : 1 + i * 0.7;
       if (vibAge >= 0 && vibAge < 0.26) {
         const env = 1 - vibAge / 0.26;
         const amp = env * 5.2 * Math.sin(vibAge * (44 - i * 3) * Math.PI * 2);
@@ -917,9 +920,9 @@
         g2.fillRect(0, y - baseThick * 0.5, W, baseThick);
       }
       g2.fillStyle = '#160e0a';
-      g2.beginPath(); g2.arc(26, y, r.acc ? 22 : 14, 0, Math.PI * 2); g2.fill();
+      g2.beginPath(); g2.arc(26, y, 14, 0, Math.PI * 2); g2.fill();
       g2.fillStyle = laneCol[i];
-      g2.font = r.acc ? '800 12px Archivo, sans-serif' : '800 18px Archivo, sans-serif';
+      g2.font = r.acc ? '800 15px Archivo, sans-serif' : '800 18px Archivo, sans-serif';
       g2.textAlign = 'center'; g2.textBaseline = 'middle';
       g2.fillText(s, 26, y + 1);
     });
@@ -956,7 +959,7 @@
       const y = top + laneH * (n.si + 0.5);
       const hitAge = n.state && n.state !== 'miss' ? now - (n.hitAt = n.hitAt || now) : 0;
       if (hitAge > 0.25) continue;
-      const col = n.state === 'miss' ? '#6b5647' : laneCol[n.si];
+      const col = n.state === 'miss' ? '#6b5647' : r.acc ? accCol(n) : laneCol[n.si];
       if (n.long && tail > R * 2.5 && n.state !== 'miss') {
         g2.fillStyle = col + '55';
         g2.fillRect(x, y - R * 0.3, tail - R, R * 0.6);
@@ -1047,7 +1050,7 @@
     if (countTarget) {
       const beatsLeft = Math.ceil((countTarget - now) / r.beat);
       const readyTip = r.acc
-        ? 'Numbers are buttons (1 = nearest your chin). Top lane: push the bellows in. Bottom lane: pull them out.'
+        ? 'Each lane is a button: 1 (nearest your chin) at the top, 10 at the bottom. Red → = push the bellows in, blue ← = pull them out.'
         : level.set ? level.desc : r.tune.tip;
       $('banner').innerHTML = now >= r.firstClick
         ? `<b>${beatsLeft}</b>`
