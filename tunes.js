@@ -576,11 +576,13 @@ E/F/|"Em"GEE BEE|GEE BAG|"D"FDD ADD|dcd AGF|"Em"GEE BEE|GEE B2c|"D"dcd AGF|"Em"G
     },
     {
       id: 'morrisons', name: "Morrison's Jig", meta: 'Irish jig · E dorian · 6/8', bpm: 80,
-      tip: 'Hugely popular at sessions. The A part drives on the E–B pulse; the long 16-bar B part rings on the open high e.',
+      // A part from the standard published setting (Breathnach, Ceol Rince na hÉireann 1, no. 50),
+      // with each roll on E ("~E3") written out as E–F–E so every note can be followed.
+      tip: 'Hugely popular at sessions. The A part drives on the E–B pulse (E-F-E is the roll players put on the first E); the long 16-bar B part rings on the open high e.',
       abc: `M:6/8
 L:1/8
 K:Edor
-|:"Em"E3 B3|"Em"EBE "D"AFD|"Em"E3 B3|"D"dcB AGF|"Em"E3 B3|"Em"EBE "D"AFD|"G"G2G "D"FGA|"D"dAG FED:|
+|:"Em"EFE BEB|"Em"EBE "D"AFD|"Em"EFE BEB|"D"dcB AFD|"Em"EFE BEB|"Em"EBE "D"AFD|"G"GBG "D"FGA|"D"dAG FED:|
 "Em"Bee fee|aee "D"fed|"Em"Bee fee|"D"fag fed|"Em"Bee fee|bee "D"fed|"A"edc "D"d2A|"G"BAG "D"FGA|
 "Em"Bee fee|aee "D"fed|"Em"Bee fee|"D"faf def|"G"g2g gfe|"D"def "G"g2d|"A"edc "D"d2A|"G"BAG "Em"E3|]`
     },
