@@ -131,6 +131,53 @@
     return { shift: s, octave, missing: bad, box, notes: out };
   }
 
+  // ---- Left hand: the bass buttons ----
+  // Your box's four left-hand buttons, checked with a tuner. Buttons count
+  // from the top (1) down. `kind` is 'chord' (several notes at once) or 'bass'
+  // (one low note). `push` / `pull` are the chord or note name each way.
+  // Edit here if a different box is laid out differently.
+  const BASS = {
+    C: [
+      { button: 1, kind: 'chord', push: 'C', pull: 'G' },
+      { button: 2, kind: 'bass',  push: 'C', pull: 'G' },
+      { button: 3, kind: 'chord', push: 'F', pull: 'F' },
+      { button: 4, kind: 'bass',  push: 'F', pull: 'F' }
+    ]
+  };
+
+  // Plan the left hand for a tune: "oom-pah", a bass note on each beat and a
+  // chord on the off-beat (the last eighth of the beat). The bellows can only
+  // go one way at a time, so each beat uses the direction the melody is going
+  // then, and picks the bass/chord pair whose chord matches the written chord
+  // in that direction. When none matches (say an A minor chord), it falls back
+  // to the home pair; `swap` marks those.
+  //   melody: [{ at (slot), dir }] in order; bars: [{ startSlot, slots, chords: [[slot, name]] }]
+  //   Returns [{ at, button, kind, dir, chord, swap }].
+  function planBass(melody, bars, slotsPerBeat, boxName = 'C') {
+    const layout = BASS[boxName] || BASS.C;
+    const rootOf = nm => { const m = /^([A-G])([#b]?)/.exec(nm || ''); return m ? pcOf(LETTER[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0)) : null; };
+    const out = [];
+    let chord = null, k = 0;
+    bars.forEach(bar => {
+      for (let b = 0; b * slotsPerBeat < bar.slots; b++) {
+        const beatSlot = b * slotsPerBeat;
+        (bar.chords || []).forEach(([sl, nm]) => { if (sl <= beatSlot) chord = nm; });
+        const at = bar.startSlot + beatSlot;
+        while (k + 1 < melody.length && melody[k + 1].at <= at) k++;
+        const dir = melody.length ? (melody[k].dir || 'push') : 'push';
+        const want = rootOf(chord);
+        const pairs = [...new Set(layout.map(x => x.push + '/' + x.pull))].map(key => layout.filter(x => x.push + '/' + x.pull === key));
+        let pair = pairs.find(p => rootOf(p[0][dir]) === want);
+        const swap = !pair;
+        if (!pair) pair = pairs[0];
+        const bass = pair.find(x => x.kind === 'bass'), ch = pair.find(x => x.kind === 'chord');
+        if (bass) out.push({ at, button: bass.button, kind: 'bass', dir, chord: bass[dir], swap });
+        if (ch) out.push({ at: at + slotsPerBeat - 1, button: ch.button, kind: 'chord', dir, chord: ch[dir], swap });
+      }
+    });
+    return out;
+  }
+
   // Move a chord name like "F#m", "A7" or "Bb" by `semis`, spelled the way
   // the target key would spell it (flats for F and Bb boxes, else sharps).
   function transposeChord(name, semis, useFlats = false) {
@@ -140,7 +187,7 @@
     return (useFlats ? FLAT : SHARP)[pc] + m[3];
   }
 
-  const api = { LAYOUT, BOXES, buttonsFor, fitTune, transposeChord, declaredMajorTonic, chooseShift };
+  const api = { LAYOUT, BOXES, BASS, buttonsFor, fitTune, planBass, transposeChord, declaredMajorTonic, chooseShift };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TradAccordion = api;
 })(typeof window !== 'undefined' ? window : globalThis);

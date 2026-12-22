@@ -134,6 +134,10 @@
   const ACC_COL = ['#e0605a', '#7fc4e8'];               // [push, pull]
   const ACC_LANE_COL = Array(10).fill('#f3e6cc');       // cream, like the buttons
   const accCol = n => ACC_COL[n.dir === 'pull' ? 1 : 0];
+  // Optional left-hand lanes under the 10 buttons, one per bass button (L1-L4).
+  // Shown as squares so they don't look like melody notes; they're a guide
+  // and aren't scored, because the mic can't pick bass out from the melody.
+  const accBassLanes = () => (ACC.BASS[ACC_BOX] || []).map(b => 'L' + b.button);
   const ACC_BOX = 'C';
   const isAcc = () => G.instrument === 'accordion';
 
@@ -146,7 +150,7 @@
     mix: { drum: 0.8, chords: 0.6, melody: 0.8, crowd: 0.35, click: 0 }, melodyMode: 'hits',
     sens: shared.sens, lat: shared.lat, oct: shared.oct,
     tuning: shared.tuning, capo: shared.capo, swing: shared.swing,
-    instrument: shared.instrument || 'guitar'
+    instrument: shared.instrument || 'guitar', bassLane: true
   };
   try {
     const saved = JSON.parse(localStorage.getItem(KEY)) || {};
@@ -583,6 +587,7 @@
     // Session Set can mix keys, so each tune is fitted on its own. Lane 0 is
     // push and lane 1 is pull; `fret` holds the button number to show.
     let accBars = bars;
+    let bassNotes = [];
     if (acc) {
       const shiftOf = {};
       for (const tid of new Set(notes.map(n => segments[n.segIdx].tuneId))) {
@@ -597,6 +602,10 @@
       // Chords follow the tune into the box's key, for the band and the labels.
       barMeta.forEach(bm => { bm.chords = bm.chords.map(([sl, nm]) => [sl, ACC.transposeChord(nm, shiftOf[bm.tuneId])]); });
       accBars = bars.map((b, i) => Object.assign({}, b, { chords: barMeta[i].chords.map(c => c.slice()) }));
+      if (G.bassLane) {
+        const plan = ACC.planBass(notes, barMeta, tune.slotsPerBeat, ACC_BOX);
+        bassNotes = plan.map(p => ({ at: p.at, si: 10 + p.button - 1, dir: p.dir, kind: p.kind, chord: p.chord, swap: p.swap }));
+      }
     }
 
     const maxMidi = notes.length ? Math.max(...notes.map(n => n.midi)) : 76;
@@ -613,6 +622,7 @@
     const t0 = ctx.currentTime + 0.25;
     const lead = isDemo ? Math.max(1.8, beat * tune.beatsPerBar) : Math.max(3, beat * tune.beatsPerBar);
     const begin = t0 + lead;
+    bassNotes.forEach(b => { b.due = begin + b.at * sd; });
     notes.forEach((n, idx) => {
       n.due = begin + n.at * sd;
       const nextAt = idx + 1 < notes.length ? notes[idx + 1].at : slots;
@@ -624,9 +634,9 @@
     });
 
     run = {
-      tune, playBpm, rounds, swing, capo, notes, bars: accBars, barMeta, segments, totalSlots: slots, demo: isDemo, acc,
+      tune, playBpm, rounds, swing, capo, notes, bars: accBars, barMeta, segments, totalSlots: slots, demo: isDemo, acc, bassNotes, bass: acc && bassNotes.length > 0,
       sd, beat, begin, t0, judged: 0, demoBooked: 0, score: 0, streak: 0, bestStreak: 0, mult: 1,
-      perfect: 0, good: 0, miss: 0, fx: [], sparks: [], strVib: Array(10).fill(-9),
+      perfect: 0, good: 0, miss: 0, fx: [], sparks: [], strVib: Array(14).fill(-9),
       callout: null,
       end: notes[notes.length - 1].due + notes[notes.length - 1].len + 0.6,
       bus: null, band: null,
@@ -635,6 +645,7 @@
       leadOn: true,
       echoes: []
     };
+    $('road').classList.toggle('tall', run.bass);   // 14 lanes need more height
     scheduleBandForRun(run, 0, begin);
     $('lvlTune').textContent = `${tune.name}${acc ? ` · ${ACC_BOX} box` : capo ? ` · Capo ${capo}` : ''}`;
     $('lvlName').textContent = `${isDemo ? 'Demo · ' : ''}${level.name} (${playBpm} bpm${!level.fixedRepeat && rounds > 1 ? ` · ${rounds}×` : ''})`;
@@ -828,13 +839,13 @@
     }
 
     const railH = 26;
-    const nLanes = r.acc ? 10 : 6;
-    const laneCol = r.acc ? ACC_LANE_COL : STRING_COL;
+    const nLanes = r.acc ? (r.bass ? 10 + accBassLanes().length : 10) : 6;
+    const laneCol = r.acc ? ACC_LANE_COL.concat(['#c9b48f', '#c9b48f', '#c9b48f', '#c9b48f']) : STRING_COL;
     const top = railH + 10, laneH = (H - top - 14) / nLanes;
     const hitX = Math.max(90, W * 0.14);
     const pps = (W - hitX) / lookaheadFor(r.sd);
     const xAt = time => hitX + (time - now) * pps;
-    const strings = r.acc ? ACC_LANES : currentTuning().labels;
+    const strings = r.acc ? (r.bass ? ACC_LANES.concat(accBassLanes()) : ACC_LANES) : currentTuning().labels;
 
     // Board, multiplier energy glow (x3 / x4), and top chord/section rail.
     g2.clearRect(0, 0, W, H);
@@ -922,7 +933,7 @@
       g2.fillStyle = '#160e0a';
       g2.beginPath(); g2.arc(26, y, 14, 0, Math.PI * 2); g2.fill();
       g2.fillStyle = laneCol[i];
-      g2.font = r.acc ? '800 15px Archivo, sans-serif' : '800 18px Archivo, sans-serif';
+      g2.font = r.acc ? (i >= 10 ? '800 12px Archivo, sans-serif' : '800 15px Archivo, sans-serif') : '800 18px Archivo, sans-serif';
       g2.textAlign = 'center'; g2.textBaseline = 'middle';
       g2.fillText(s, 26, y + 1);
     });
@@ -986,6 +997,32 @@
       g2.textAlign = 'center'; g2.textBaseline = 'middle';
       g2.fillText(n.fret, x, y + 1);
       g2.globalAlpha = 1;
+    }
+
+    // Left-hand bass guide (accordion): squares on the L lanes, red for push
+    // and blue for pull like the melody, each labelled with the note or chord
+    // that button gives in that direction. A dashed outline means the written chord
+    // isn't on the box in that direction, so the home chord stands in.
+    if (r.bass) {
+      // A thin brass rule between the melody buttons and the left hand.
+      g2.fillStyle = 'rgba(229,184,92,.45)';
+      g2.fillRect(0, top + laneH * 10 - 1, W, 2);
+      const S = Math.min(14, laneH * 0.34);
+      for (const b of r.bassNotes) {
+        const x = xAt(b.due);
+        if (x > W + 30) break;
+        if (x < hitX - 30) continue;
+        const y = top + laneH * (b.si + 0.5);
+        g2.globalAlpha = x < hitX ? Math.max(0, (x - hitX + 30) / 30) : 1;
+        g2.fillStyle = ACC_COL[b.dir === 'pull' ? 1 : 0];
+        g2.beginPath(); g2.roundRect(x - S, y - S, S * 2, S * 2, 4); g2.fill();
+        if (b.swap) { g2.setLineDash([3, 2]); g2.strokeStyle = '#f6ebdd'; g2.lineWidth = 1.5; g2.stroke(); g2.setLineDash([]); }
+        g2.fillStyle = '#1d120c';
+        g2.font = `800 ${Math.round(S * 0.95)}px Archivo, sans-serif`;
+        g2.textAlign = 'center'; g2.textBaseline = 'middle';
+        g2.fillText(b.chord, x, y + 1);
+        g2.globalAlpha = 1;
+      }
     }
 
     // Golden spark particles bursting from the hit line.
@@ -1254,6 +1291,8 @@
   capo.oninput = () => { G.capo = +capo.value; $('capoV').textContent = G.capo; save(); };
   $('oct').checked = G.oct; $('oct').onchange = e => { G.oct = e.target.checked; save(); };
   $('swing').checked = G.swing; $('swing').onchange = e => { G.swing = e.target.checked; save(); };
+  $('bassLane').checked = G.bassLane !== false;
+  $('bassLane').onchange = e => { G.bassLane = e.target.checked; save(); };
   $('instSel').value = G.instrument === 'accordion' ? 'accordion' : 'guitar';
   $('instSel').onchange = e => { G.instrument = e.target.value; save(); };
 

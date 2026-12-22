@@ -50,6 +50,7 @@ Pick **Instrument → Accordion (C box)** on the game's level screen. Every tune
 - Button 1 (nearest your chin) is the top lane and button 10 the bottom, the way the box sits when you hold it.
 - **Red notes with → mean PUSH** the bellows in. **Blue notes with ← mean PULL** them out.
 - Chord labels and the backing band move into C too, so they match your box.
+- **Bass lane** (on by default, tick box on the level screen): four extra lanes, L1–L4, under the buttons for the left hand (L1 C/G chord, L2 C/G bass, L3 F chord, L4 F bass; push/pull). Squares show an "oom-pah": the bass button on each beat and the chord button on the off-beat, in the bellows direction the melody is going. A dashed outline means the written chord isn't on the box that way, so the home chord stands in. The layout lives in `BASS` in `accordion.js`. These lanes are a guide and aren't scored: in tests, playing bass along with the melody lowered how many melody notes the mic caught.
 - The right note in any octave counts, because boxes differ by an octave between makers.
 - The listener also hears a note **change** with no attack (letting go of one button as you press the next), and a **re-press** of the same button. That's the `pitchOnsets` option in `pitch.js`, which is only turned on in accordion mode.
 

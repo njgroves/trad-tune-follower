@@ -395,7 +395,7 @@
       // that's the onset time we report. Needing three readings stops a
       // momentary octave slip by the tuner from counting as a new note.
       if (this.pitchOnsets) {
-        const p = level > this.gate ? detectPitch(buf.subarray(buf.length - 2048), sampleRate) : null;
+        const p = level > this.gate ? detectPitch(buf.subarray(buf.length - 2048), sampleRate, this.pitchMinFreq ?? 70) : null;
         const m = p ? Math.round(freqToMidi(p.freq)) : null;
         if (m === null) { if (level <= this.gate) this.held = null; this.cand = null; }
         else if (m === this.held) this.cand = null;
