@@ -464,6 +464,36 @@ E|------------------------|------------------------|`
   // ---- Tunes written in ABC notation (see abc.js). Sources: The Session /
   // folktunefinder.com transcriptions of the standard settings.
   const ABC_TUNES = [
+    // ---- Christmas songs (public domain). Melodies as commonly printed, in G
+    // so they sit in first position on guitar; accordion mode moves them to C.
+    {
+      id: 'jinglebells', name: 'Jingle Bells', meta: 'Christmas song · chorus · key of G · 4/4', bpm: 80,
+      tip: 'The chorus everyone knows. Mostly long, even notes: a good one for steady bellows.',
+      abc: `M:4/4
+L:1/8
+K:G
+|:"G"B2 B2 B4|B2 B2 B4|B2 d2 G3 A|B8|"C"c2 c2 c3 c|"G"c2 B2 B2 BB|"A7"B2 A2 A2 B2|"D"A4 d4|
+"G"B2 B2 B4|B2 B2 B4|B2 d2 G3 A|B8|"C"c2 c2 c2 c2|"G"c2 B2 B2 BB|"D"d2 d2 c2 A2|"G"G8:|`
+    },
+    {
+      id: 'silentnight', name: 'Silent Night', meta: 'Christmas carol · key of G · 3/4', bpm: 60,
+      tip: 'Slow and gentle, three beats to a bar. Let each long note ring for its full length.',
+      abc: `M:3/4
+L:1/8
+K:G
+"G"D3 E D2|B,6|D3 E D2|B,6|"D"A4 A2|F6|"G"G4 G2|D6|
+"C"E4 E2|"G"G3 F E2|D3 E D2|B,6|"C"E4 E2|"G"G3 F E2|D3 E D2|B,6|
+"D"A4 A2|c3 A F2|"G"G6|B6|G3 D B,2|"D"D3 C A,2|"G"G,6-|G,6|]`
+    },
+    {
+      id: 'wewish', name: 'We Wish You a Merry Christmas', meta: 'Christmas carol · key of G · 3/4', bpm: 80,
+      tip: 'Bouncy, three beats to a bar. The verse climbs one step each line: G, then A, then B.',
+      abc: `M:3/4
+L:1/8
+K:G
+z4 D2|"G"G2 GA GF|"C"E2 E2 E2|"A"A2 AB AG|"D"F2 D2 D2|"B7"B2 Bc BA|"Em"G2 E2 DD|"C"E2 "D"A2 F2|"G"G4 D2|
+"G"G2 G2 G2|"D"F4 F2|G2 F2 E2|D4 A2|"G"B2 A2 G2|d2 D2 DD|"C"E2 "D"A2 F2|"G"G6|]`
+    },
     {
       id: 'johnryans', name: "John Ryan's Polka", meta: 'Irish polka · key of D · 2/4', bpm: 90,
       tip: 'A sliding-door classic. Mostly B and high e strings; the quick pairs of notes are sixteenths, so pick down-up lightly.',
@@ -680,7 +710,7 @@ F|EBBA B2EB|B2AB dBAG|(3FED AD BDAD|FDFA dAFD|EBBA B2EB|B2AB defg|afef dBAF|DEFD
   // ABC tunes: abc.js reads the notes, endings and repeats, and fills in chords.
   ABC_TUNES.forEach(def => TUNES.push(ABC.tuneFromABC(def)));
   // Easiest first in menus.
-  const LADDER = ['kettle', 'johnryans', 'egans', 'maggie', 'britches', 'mussels', 'ballydesmond', 'denismurphy', 'washerwoman', 'quaker', 'haste', 'ocean', 'blarney', 'swallowtail', 'kesh', 'morrisons', 'harvest', 'bluehill', 'soldiers', 'stannes', 'silver', 'mcleods', 'blacksmith', 'drowsy', 'maid', 'cooleys', 'apron'];
+  const LADDER = ['jinglebells', 'wewish', 'silentnight', 'kettle', 'johnryans', 'egans', 'maggie', 'britches', 'mussels', 'ballydesmond', 'denismurphy', 'washerwoman', 'quaker', 'haste', 'ocean', 'blarney', 'swallowtail', 'kesh', 'morrisons', 'harvest', 'bluehill', 'soldiers', 'stannes', 'silver', 'mcleods', 'blacksmith', 'drowsy', 'maid', 'cooleys', 'apron'];
   TUNES.sort((a, b) => (LADDER.indexOf(a.id) + 1 || 99) - (LADDER.indexOf(b.id) + 1 || 99));
 
   // ---- Shared helpers for Practice mode and Kitchen Party ----

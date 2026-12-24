@@ -36,7 +36,8 @@ A Guitar Hero / Rocksmith-style sideways scrolling tab highway for real acoustic
 - **Pause / Resume (`P`)** stops the band cleanly and resumes with a 1-bar count-in.
 - **Post-run miss heatmap & Practice drill link**: shows bar-by-bar accuracy and links directly to Practice mode pre-loaded on the exact bars you missed.
 - **Scoring & grades**: **Perfect** (≤ 70 ms) = 100 pts, **Good** = 50 pts; every 10 notes in a row raises the multiplier up to `×4`. Grades: `S` ≥ 95%, `A` ≥ 85%, `B` ≥ 70% (unlocks next level), `C` ≥ 50%, `D` < 50%.
-- **27 tunes** up to real Irish session speeds, culminating in **The Mason's Apron — Final boss (195 bpm)**:
+- **30 tunes** (27 trad tunes plus 3 Christmas songs) up to real Irish session speeds, culminating in **The Mason's Apron — Final boss (195 bpm)**:
+  - **Christmas (slow warm-ups, 45–110 bpm):** Jingle Bells (chorus), We Wish You a Merry Christmas, Silent Night.
   - **Polkas (up to 125 bpm):** The Kettle's On, John Ryan's, Egan's, Maggie in the Woods, Britches Full of Stitches, Mussels in the Corner, Ballydesmond Polka.
   - **Slide & Jigs (up to 112–115 bpm):** Denis Murphy's Slide, The Irish Washerwoman, Merrily Kiss the Quaker, Haste to the Wedding, Out on the Ocean, The Blarney Pilgrim, The Swallowtail, The Kesh, Morrison's.
   - **Swung Hornpipes (up to 148 bpm):** Harvest Home, The Boys of Bluehill.
@@ -83,7 +84,7 @@ All audio is synthesized live with Web Audio through a subtle wooden-room impuls
 | `game.js` + `game.html` | Kitchen Party rhythm highway, vibrating strings & spark particles, Watch Demo mode, Pause/Resume, Free Play, speed control, miss heatmaps, and Practice deep-links. |
 | `accordion.js` | One-row accordion layout, `fitTune()` (transpose a tune onto the box and give each note a button and push/pull), and chord-name transposing. |
 | `build.py` | Bundles each page into standalone UTF-8 single-file HTML (`trad-tune-follower.html` and `kitchen-party-game.html`). |
-| `test/` | `node test/test.js` runs unit tests, 37 single-note checks, all 27 tunes × 3 tempos (81 runs) via Karplus-Strong synthetic guitar (`test/synth.js`), and wrong-note rejection tests. |
+| `test/` | `node test/test.js` runs unit tests, 37 single-note checks, all 30 tunes × 3 tempos (90 runs) via Karplus-Strong synthetic guitar (`test/synth.js`), and wrong-note rejection tests. |
 
 ## Updating the live site
 

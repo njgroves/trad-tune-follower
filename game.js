@@ -19,7 +19,16 @@
     L(tune, 'Session', 'Whole tune, steady', 0, steady, `${tune}-warm-up`, { repeat: 2 }),
     L(tune, 'Full tilt', 'Whole tune, up to speed', 0, fast, `${tune}-session`, { repeat: 3 })
   ];
+  // Christmas songs: whole song at three speeds, all open from the start.
+  const carol = (tune, slow, steady, full) => [
+    L(tune, 'Warm-up', 'Whole song, slow', 0, slow, null, { repeat: 1 }),
+    L(tune, 'Session', 'Whole song, steady', 0, steady, null, { repeat: 2 }),
+    L(tune, 'Full tilt', 'Whole song, up to speed', 0, full, null, { repeat: 2 })
+  ];
   const BASE_LEVELS = [
+    ...carol('jinglebells', 60, 85, 110),
+    ...carol('wewish', 60, 85, 110),
+    ...carol('silentnight', 45, 60, 72),
     // Tier 1: starter polkas (2/4 quarter-note bpm; real session ~115-130)
     ...three('kettle', 75, 100, 125, null),
     ...three('johnryans', 75, 100, 125, 'kettle-session'),
@@ -220,6 +229,7 @@
     if (!t) return 'other';
     if (t.custom) return 'custom';
     const m = (t.meta || '').toLowerCase();
+    if (m.includes('christmas')) return 'christmas';
     if (m.includes('polka') || m.includes('2/4')) return 'polkas';
     if (m.includes('jig') || m.includes('slide') || m.includes('6/8') || m.includes('12/8')) return 'jigs';
     if (m.includes('hornpipe')) return 'hornpipes';
@@ -250,10 +260,10 @@
     const ladderIds = allIds.filter(id => !byGroup[id][0].set && !byGroup[id][0].custom);
 
     // Build category filter tabs with live counts.
-    const counts = { all: allIds.length, polkas: 0, jigs: 0, hornpipes: 0, reels: 0, sets: 0, custom: 0 };
+    const counts = { all: allIds.length, christmas: 0, polkas: 0, jigs: 0, hornpipes: 0, reels: 0, sets: 0, custom: 0 };
     allIds.forEach(id => { const c = tuneCategory(id, byGroup[id]); if (counts[c] !== undefined) counts[c]++; });
     const CATS = [
-      ['all', 'All'], ['polkas', 'Polkas'], ['jigs', 'Jigs & Slides'],
+      ['all', 'All'], ['christmas', 'Christmas'], ['polkas', 'Polkas'], ['jigs', 'Jigs & Slides'],
       ['hornpipes', 'Hornpipes'], ['reels', 'Reels'], ['sets', 'Session Sets']
     ];
     if (counts.custom > 0) CATS.push(['custom', 'Custom']);
