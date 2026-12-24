@@ -16,7 +16,7 @@
   const shared = T.loadShared();
   const S = {
     tuneId: null, tune: 0, part: 0, mode: 'follow', bpm: {}, loop: false,
-    accomp: 'band', picks: true, fingers: true, streak: {},
+    accomp: 'band', picks: true, fingers: true, bassLane: true, streak: {},
     sens: shared.sens, lat: shared.lat, oct: shared.oct,
     tuning: shared.tuning, capo: shared.capo, swing: shared.swing,
     instrument: shared.instrument || 'guitar'
@@ -117,9 +117,18 @@
       accShift = fit.shift;
       flat.forEach((n, k) => {
         const f = fit.notes[k];
-        Object.assign(n, { soundingMidi: f.midi, midi: f.midi, button: f.button || '?', dir: f.dir || 'push', si: f.dir === 'pull' ? 1 : 0, moved: f.moved, holds: [] });
+        Object.assign(n, { soundingMidi: f.midi, midi: f.midi, button: f.button || 1, dir: f.dir || 'push', si: (f.button || 1) - 1, moved: f.moved, holds: [] });
       });
       allBars.forEach(b => { b.chords = b.chords.map(([sl, nm]) => [sl, A.transposeChord(nm, accShift)]); });
+      // Left-hand guide (same plan as the game): bass on each beat, chord on
+      // the off-beat, following the melody's bellows direction. Lanes 10-13.
+      let at0 = 0;
+      const barsAt = allBars.map(b => { const o = { startSlot: at0, slots: b.slots, chords: b.chords, bar: b }; at0 += b.slots; b.bass = []; return o; });
+      const melody = flat.map(n => ({ at: barsAt[n.ab].startSlot + n.slot, dir: n.dir }));
+      A.planBass(melody, barsAt, tune.slotsPerBeat, ACC_BOX).forEach(p => {
+        const ob = barsAt.find(x => p.at >= x.startSlot && p.at < x.startSlot + x.slots);
+        if (ob) ob.bar.bass.push({ slot: p.at - ob.startSlot, si: 9 + p.button, dir: p.dir, chord: p.chord, swap: p.swap, kind: p.kind });
+      });
     }
 
     // Clamp active A-B bar range if it's out of bounds.
@@ -169,7 +178,7 @@
     if (help) {
       help.dataset.guitar = help.dataset.guitar || help.textContent;
       help.textContent = isAcc()
-        ? 'Tap any note to start from there (works in Follow me, Play in time, and Hear it). Click two bar numbers to practice an A–B loop. Red notes on the top line are push (bellows in), blue notes on the bottom line are pull (bellows out), and the number is the button.'
+        ? 'Tap any note to start from there (works in Follow me, Play in time, and Hear it). Click two bar numbers to practice an A–B loop. Each line is a button: 1 (nearest your chin) at the top, 10 at the bottom. Red → notes are push (bellows in), blue ← notes are pull (bellows out). Squares on L1–L4 are a guide for the left hand: L1 C/G chord, L2 C/G bass, L3 F chord, L4 F bass.'
         : help.dataset.guitar;
     }
     $('tip').textContent = isAcc()
@@ -213,7 +222,12 @@
     const acc = isAcc();
     $('tab').classList.toggle('hide-picks', !S.picks && !acc);
     $('tab').classList.toggle('acc', acc);
-    const laneTop = si => acc ? (si ? 75 : 25) : si * 20;
+    // Accordion: one lane per button (1 at the top, as you hold the box), plus
+    // the four left-hand lanes L1-L4 when the bass guide is on.
+    const showBass = acc && S.bassLane;
+    const nLanes = acc ? (showBass ? 14 : 10) : 6;
+    const laneTop = si => si / (nLanes - 1) * 100;
+    $('tab').classList.toggle('acc-bass', showBass);
     // Map active notes back by 1-based bar number for easy rendering of the whole part with muted out-of-range bars.
     const activeByNum = new Map(bars.map(b => [b.num, b]));
     $('tab').innerHTML = allBars.map((b, i) => {
@@ -229,7 +243,7 @@
       const notesHtml = notesList.map(n => {
         const idAttr = act ? ` id="n${n.k}" data-k="${n.k}"` : ' disabled';
         if (acc) {
-          return `<button type="button" class="nt ${n.dir}"${idAttr} style="left:calc(14px + ${n.slot / b.slots} * (100% - 28px));top:${laneTop(n.si)}%" aria-label="Button ${n.button}, ${n.dir}">${n.button}</button>`;
+          return `<button type="button" class="nt ${n.dir}"${idAttr} style="left:calc(14px + ${n.slot / b.slots} * (100% - 28px));top:${laneTop(n.si)}%" aria-label="Button ${n.button}, ${n.dir}">${n.dir === 'pull' ? '←' : '→'}</button>`;
         }
         const fg = S.fingers && n.finger ? `<span class="fg">${n.finger}</span>` : '';
         return `<button type="button" class="nt"${idAttr} style="left:calc(14px + ${n.slot / b.slots} * (100% - 28px));top:${n.si * 20}%" aria-label="${stringLabel(n.si)} fret ${n.fret}${n.finger ? ', finger ' + n.finger : ''}"><span class="pk">${n.pick}</span>${n.fret}${fg}</button>`;
@@ -237,7 +251,10 @@
       return `<div class="${cls}">` +
         (b.label ? `<span class="lab">${b.label}</span>` : '') +
         chordsHtml +
-        `<div class="lines">${(acc ? [0, 1] : [0, 1, 2, 3, 4, 5]).map(s => `<i class="${acc ? (s ? 'pull' : 'push') : ''}" style="top:${laneTop(s)}%"></i>`).join('')}` +
+        `<div class="lines">${Array.from({ length: nLanes }, (_, s) => `<i class="${acc && s >= 10 ? 'lh' : ''}" style="top:${laneTop(s)}%"></i>`).join('')}` +
+        // Lane names at the start of each row: buttons 1-10, then L1-L4.
+        (acc && i % 4 === 0 ? Array.from({ length: nLanes }, (_, s) => `<span class="ln" style="top:${laneTop(s)}%">${s < 10 ? s + 1 : 'L' + (s - 9)}</span>`).join('') : '') +
+        (showBass ? (b.bass || []).map(x => `<span class="bs ${x.dir}${x.swap ? ' swap' : ''}" style="left:calc(14px + ${x.slot / b.slots} * (100% - 28px));top:${laneTop(x.si)}%" title="${x.kind === 'bass' ? 'Bass' : 'Chord'} ${x.chord}, ${x.dir}${x.swap ? ' (written chord not on the box this way)' : ''}">${x.chord}</span>`).join('') : '') +
         (S.fingers && !acc ? holdLines(i) : '') +
         notesHtml +
         `</div><button type="button" class="num${numSel ? ' sel' : ''}" data-bar="${b.num}" title="Click two bar numbers to loop a range">${b.num}</button></div>`;
@@ -1109,6 +1126,8 @@
   };
   $('fingers').checked = S.fingers;
   $('fingers').onchange = e => { S.fingers = e.target.checked; save(); renderTab(); showNow(); };
+  $('bassLane').checked = S.bassLane !== false;
+  $('bassLane').onchange = e => { S.bassLane = e.target.checked; save(); renderTab(); };
   $('picks').checked = S.picks; $('picks').onchange = e => { S.picks = e.target.checked; save(); $('tab').classList.toggle('hide-picks', !S.picks); showNow(); };
   $('swing').checked = S.swing; $('swing').onchange = e => { S.swing = e.target.checked; save(); stopRun(); build(); if (analyser) startRun(S.mode); };
 

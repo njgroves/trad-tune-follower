@@ -199,8 +199,14 @@ label.chk input{width:18px;height:18px;accent-color:var(--acc)}
 .nt .pk{position:absolute;top:-13px;left:50%;transform:translateX(-50%);font-size:10px;line-height:1;font-weight:800;color:var(--soft);pointer-events:none}
 .hide-picks .nt .pk{display:none}
 /* Accordion mode: two lanes (push on top, pull below); each note's colour is its bellows direction. */
-.tab.acc .bar .lines i.push{background:#e0605a;opacity:.6;height:2px}
-.tab.acc .bar .lines i.pull{background:#4fa3d1;opacity:.6;height:2px}
+.tab.acc .bar{height:244px}
+.tab.acc.acc-bass .bar{height:330px}
+.tab.acc .bar .lines i.lh{background:#b0894e;opacity:.55}
+.tab.acc .ln{position:absolute;left:-2px;transform:translate(-100%,-50%);font-size:10px;font-weight:800;color:var(--soft);pointer-events:none}
+.tab.acc .bar.first .lines{margin-left:14px}
+.bs{position:absolute;transform:translate(-50%,-50%);min-width:22px;height:18px;padding:0 3px;border-radius:4px;font:800 11px/18px Archivo,sans-serif;text-align:center;color:#1a0f08;pointer-events:auto;cursor:default;opacity:.85}
+.bs.push{background:#e0605a}.bs.pull{background:#4fa3d1}
+.bs.swap{outline:1.5px dashed var(--ink);outline-offset:1px}
 .nt.push{background:#e0605a;color:#fff}
 .nt.pull{background:#4fa3d1;color:#fff}
 .nt.push.cur,.nt.pull.cur{outline:3px solid var(--acc);outline-offset:1px}
@@ -407,6 +413,7 @@ details p{max-width:72ch;margin:0 0 10px}
           <label class="chk"><input type="checkbox" id="oct"> Accept the right note in another octave</label>
           <label class="chk"><input type="checkbox" id="fingers"> Show fingers and planted fingers on tab</label>
           <label class="chk"><input type="checkbox" id="picks"> Show pick directions (↓ ↑) on tab</label>
+          <label class="chk"><input type="checkbox" id="bassLane"> Accordion: show the left-hand bass lanes (L1–L4) on tab</label>
           <label class="chk"><input type="checkbox" id="swing"> Hornpipe swing feel</label>
           <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">
             <button type="button" class="mini" id="exportBtn">Export backup</button>
@@ -445,13 +452,13 @@ details p{max-width:72ch;margin:0 0 10px}
   </div>
 </main>
 
-<script src="pitch.js?v=20261222c"></script>
-<script src="abc.js?v=20261222c"></script>
-<script src="tunes.js?v=20261222c"></script>
-<script src="fingers.js?v=20261222c"></script>
-<script src="miccheck.js?v=20261222c"></script>
-<script src="band.js?v=20261222c"></script>
-<script src="accordion.js?v=20261222c"></script>
-<script src="app.js?v=20261222c"></script>
+<script src="pitch.js?v=20261224a"></script>
+<script src="abc.js?v=20261224a"></script>
+<script src="tunes.js?v=20261224a"></script>
+<script src="fingers.js?v=20261224a"></script>
+<script src="miccheck.js?v=20261224a"></script>
+<script src="band.js?v=20261224a"></script>
+<script src="accordion.js?v=20261224a"></script>
+<script src="app.js?v=20261224a"></script>
 </body>
 </html>
