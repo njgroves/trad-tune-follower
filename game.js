@@ -257,6 +257,8 @@
     $('heroProgText').textContent = `${cleared} / ${LEVELS.length} cleared${sCount ? ` · ${sCount} S-rank` : ''}`;
     $('continueBtn').onclick = () => play(next.id, { demo: $('demoPick').checked });
   }
+  // The level a tune's "Hear it" button plays: the whole tune at its steady speed.
+  const hearLevel = lvs => lvs.find(l => /-(session|steady)$/.test(l.id) && !/slow/.test(l.id)) || lvs.find(l => l.part === 0) || lvs[0];
   function renderMenu() {
     const byGroup = {};
     LEVELS.forEach(lv => (byGroup[lv.tune] = byGroup[lv.tune] || []).push(lv));
@@ -317,7 +319,8 @@
         return divider +
           `<div class="tune${boss ? ' boss' : ''}">` +
           `<div class="tune-head"><div><div class="tune-title-row"><h2>${title}</h2><span class="badge${badgeCls}">${badgeTxt}</span></div><div class="small" style="margin-top:2px">${meta}</div></div>` +
-          `<div class="tune-prog"><span>${clearedHere}/${lvs.length}</span><div class="tune-bar"><i style="width:${Math.round(clearedHere / lvs.length * 100)}%"></i></div></div></div>` +
+          `<div class="tune-side"><button type="button" class="hear" data-hear="${hearLevel(lvs).id}" title="Listen to the whole ${isSet ? 'set' : 'tune'}, no mic needed">Hear it</button>` +
+          `<div class="tune-prog"><span>${clearedHere}/${lvs.length}</span><div class="tune-bar"><i style="width:${Math.round(clearedHere / lvs.length * 100)}%"></i></div></div></div></div>` +
           `<div class="levels">` +
           lvs.map(lv => {
             const b = G.best[lv.id], open = unlocked(lv);
@@ -348,6 +351,8 @@
   });
   $('searchBox').oninput = e => { searchQuery = e.target.value; renderMenu(); };
   $('tunes').addEventListener('click', e => {
+    const h = e.target.closest('.hear');
+    if (h) { play(h.dataset.hear, { demo: true }); return; }
     const b = e.target.closest('.lvl');
     if (b && !b.disabled) play(b.dataset.id, { demo: $('demoPick').checked });
   });
