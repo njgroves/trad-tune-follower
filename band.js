@@ -398,16 +398,20 @@
     let schedTimer = null;
     let stopped = false;
 
+    // Most plans have one speed throughout. A set that mixes rhythms passes
+    // `sections` instead: one entry per tune, each with its own beat pattern.
     function schedule(plan) {
       if (schedTimer) { clearInterval(schedTimer); schedTimer = null; }
-      const { begin, sd, slotsPerBeat, beatsPerBar } = plan;
-      const swing = !!plan.swing;
+      const { begin } = plan;
+      const sections = plan.sections || [{ slot: 0, sd: plan.sd, slotsPerBeat: plan.slotsPerBeat, beatsPerBar: plan.beatsPerBar, swing: !!plan.swing }];
+      const map = tempoMap(sections);
       const transpose = plan.transpose || 0;
       const startSlot = plan.startSlot || 0;
-      const countInBeats = plan.countInBeats ?? beatsPerBar;
-      const beat = sd * slotsPerBeat;
-      const timeAt = s => begin + (s - startSlot) * sd;
-      const fastCutTime = beatsPerBar === 4 && slotsPerBeat === 2 && beat < 0.48;
+      const first = map.sectionAt(startSlot);      // the count-in uses this section's beat
+      const countInBeats = plan.countInBeats ?? first.beatsPerBar;
+      const firstBeatLen = first.sd * first.slotsPerBeat;
+      const startSec = map.secAt(startSlot);
+      const timeAt = s => begin + map.secAt(s) - startSec;
 
       const drumEvs = [];
       const bassEvs = [];
@@ -416,7 +420,7 @@
       const clickEvs = [];
       const demoEvs = [];
 
-      for (let i = countInBeats; i >= 1; i--) drumEvs.push({ t: begin - i * beat, str: 0.55, sd });
+      for (let i = countInBeats; i >= 1; i--) drumEvs.push({ t: begin - i * firstBeatLen, str: 0.55, sd: first.sd });
 
       const spans = [];
       let slot = 0, current = null;
@@ -436,42 +440,49 @@
         padEvs.push({ t: Math.max(begin, sp.t0), t1: sp.t1, name: sp.name });
       });
 
-      const firstBeat = Math.ceil(startSlot / slotsPerBeat - 0.001);
-      for (let b = firstBeat; b * slotsPerBeat < slot - 0.001; b++) {
-        const beatInBar = ((b % beatsPerBar) + beatsPerBar) % beatsPerBar;
-        if (fastCutTime && beatInBar % 2 === 1) continue;
-        const t = timeAt(b * slotsPerBeat);
-        const sp = spans.find(s => t >= s.t0 - 0.001 && t < s.t1 - 0.001);
-        if (sp) {
-          const { root } = chordTones(sp.name);
-          const pc = (((beatInBar === 0 ? root : (root + 7) % 12) + transpose + 120) % 12);
-          bassEvs.push({ t, midi: inRange(pc, 36), dur: fastCutTime ? beat * 1.8 : beat * 0.9 });
-        }
-        footEvs.push({ t, accent: beatInBar === 0 });
-      }
-
-      const firstSlot = Math.ceil(startSlot - 0.001);
-      for (let s = firstSlot; s < slot; s++) {
-        const inBeat = s % slotsPerBeat;
-        const beatNo = Math.floor(s / slotsPerBeat) % beatsPerBar;
-        const swungS = (swing && slotsPerBeat === 2 && inBeat === 1) ? s + 0.24 : s;
-        const t = timeAt(swungS);
-        if (t < begin - 0.001) continue;
-        const str = fastCutTime
-          ? (inBeat === 0 ? (beatNo === 0 ? 1 : beatNo === 2 ? 0.85 : 0.42) : 0.22)
-          : (inBeat === 0 ? (beatNo === 0 ? 1 : 0.8) : 0.35);
-        drumEvs.push({ t, str, sd });
-      }
-
-      // Optional metronome click track (booked on the same lookahead pump).
       if (plan.withClicks) {
-        const totalBeats = Math.ceil((slot - startSlot) / slotsPerBeat);
-        const beat0 = Math.round(startSlot / slotsPerBeat);
-        for (let i = -countInBeats; i <= totalBeats; i++) {
-          const bIdx = beat0 + i;
-          clickEvs.push({ t: begin + i * beat, accent: ((bIdx % beatsPerBar) + beatsPerBar) % beatsPerBar === 0 });
+        for (let i = countInBeats; i >= 1; i--) {
+          const bIdx = Math.round((startSlot - first.slot) / first.slotsPerBeat) - i;
+          clickEvs.push({ t: begin - i * firstBeatLen, accent: ((bIdx % first.beatsPerBar) + first.beatsPerBar) % first.beatsPerBar === 0 });
         }
       }
+
+      // Bass, foot-taps, bodhrán and clicks, one section at a time. Beats are
+      // counted from the start of the section, so every tune starts on a "1".
+      sections.forEach((sec, k) => {
+        const { sd, slotsPerBeat, beatsPerBar, swing } = sec;
+        const secEnd = k + 1 < sections.length ? sections[k + 1].slot : slot;
+        const from = Math.max(0, startSlot - sec.slot), len = secEnd - sec.slot;
+        const beat = sd * slotsPerBeat;
+        const fastCutTime = beatsPerBar === 4 && slotsPerBeat === 2 && beat < 0.48;
+
+        for (let b = Math.ceil(from / slotsPerBeat - 0.001); b * slotsPerBeat < len - 0.001; b++) {
+          const beatInBar = b % beatsPerBar;
+          const t = timeAt(sec.slot + b * slotsPerBeat);
+          if (plan.withClicks) clickEvs.push({ t, accent: beatInBar === 0 });
+          if (fastCutTime && beatInBar % 2 === 1) continue;
+          const sp = spans.find(s => t >= s.t0 - 0.001 && t < s.t1 - 0.001);
+          if (sp) {
+            const { root } = chordTones(sp.name);
+            const pc = (((beatInBar === 0 ? root : (root + 7) % 12) + transpose + 120) % 12);
+            bassEvs.push({ t, midi: inRange(pc, 36), dur: fastCutTime ? beat * 1.8 : beat * 0.9 });
+          }
+          footEvs.push({ t, accent: beatInBar === 0 });
+        }
+
+        for (let s = Math.ceil(from - 0.001); s < len; s++) {
+          const inBeat = s % slotsPerBeat;
+          const beatNo = Math.floor(s / slotsPerBeat) % beatsPerBar;
+          const swungS = (swing && slotsPerBeat === 2 && inBeat === 1) ? s + 0.24 : s;
+          const t = timeAt(sec.slot + swungS);
+          if (t < begin - 0.001) continue;
+          const str = fastCutTime
+            ? (inBeat === 0 ? (beatNo === 0 ? 1 : beatNo === 2 ? 0.85 : 0.42) : 0.22)
+            : (inBeat === 0 ? (beatNo === 0 ? 1 : 0.8) : 0.35);
+          drumEvs.push({ t, str, sd });
+        }
+      });
+      if (plan.withClicks) clickEvs.push({ t: end, accent: true });
 
       // Optional demo guitar + fiddle notes (booked on the exact same lookahead pump).
       if (plan.demoNotes && plan.demoNotes.length) {
@@ -482,7 +493,7 @@
 
       // Final cadence hit.
       const lastRoot = ((chordTones(spans.length ? spans[spans.length - 1].name : 'A').root) + transpose + 120) % 12;
-      drumEvs.push({ t: end, str: 1, sd: Math.max(sd, 0.25) });
+      drumEvs.push({ t: end, str: 1, sd: Math.max(sections[sections.length - 1].sd, 0.25) });
       footEvs.push({ t: end, accent: true });
       bassEvs.push({ t: end, midi: inRange(lastRoot, 36), dur: 1.2 });
       if (spans.length) padEvs.push({ t: end, t1: end + 1.2, name: spans[spans.length - 1].name });
@@ -542,7 +553,25 @@
     return { schedule, lead, guitar, click, crowdMood, crowdDip, cheer, setVolume, stop, tracks };
   }
 
-  const api = { create, chordTones, pluck, warm };
+  // tempoMap: converts between "slots" (positions in the music) and seconds
+  // when the speed changes along the way, as in a jig followed by a reel.
+  // Each section says which slot it starts on and how long one slot lasts (sd).
+  function tempoMap(sections) {
+    const starts = [0];                    // seconds at which each section begins
+    for (let k = 1; k < sections.length; k++) {
+      starts.push(starts[k - 1] + (sections[k].slot - sections[k - 1].slot) * sections[k - 1].sd);
+    }
+    // The last section that has begun at x, looking in `list`.
+    const indexAt = (list, x) => { let k = list.length - 1; while (k > 0 && x < list[k] - 1e-9) k--; return k; };
+    const slots = sections.map(s => s.slot);
+    return {
+      sectionAt: slot => sections[indexAt(slots, slot)],
+      secAt: slot => { const k = indexAt(slots, slot); return starts[k] + (slot - slots[k]) * sections[k].sd; },
+      slotAt: sec => { const k = indexAt(starts, sec); return slots[k] + (sec - starts[k]) / sections[k].sd; }
+    };
+  }
+
+  const api = { create, tempoMap, chordTones, pluck, warm };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TradBand = api;
 })(typeof window !== 'undefined' ? window : globalThis);

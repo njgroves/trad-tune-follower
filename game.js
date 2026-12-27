@@ -181,17 +181,21 @@
   const unlocked = lv => G.freePlay || !lv.needs || passes((G.best[lv.needs] || {}).grade);
   const currentTuning = () => T.TUNINGS[G.tuning] || T.TUNINGS.standard;
   const effectiveBpm = lv => Math.max(10, Math.round(lv.bpm * (G.speed || 1)));
+  // Speed of the k-th tune in a level. Sets you build yourself (`bpms`) can mix
+  // rhythms, so each tune has its own; everything else has one speed throughout.
+  const scaleBpm = bpm => Math.max(10, Math.round(bpm * (G.speed || 1)));
+  const tuneBpm = (lv, k) => scaleBpm(lv.bpms ? lv.bpms[k] : lv.bpm);
+  const bpmText = lv => [...new Set((lv.bpms || [lv.bpm]).map(scaleBpm))].join(' → ') + ' bpm';
   const effectiveRounds = lv => lv.fixedRepeat ? (lv.repeat || 1) : (G.rounds ? G.rounds : (lv.repeat || 1));
   const levelGroupName = lv => lv.set ? lv.setName : (tuneById(lv.tune) ? tuneById(lv.tune).name : lv.tune);
   function estDurationStr(lv) {
     const tids = lv.set || [lv.tune];
     const rds = effectiveRounds(lv);
-    const bpm = effectiveBpm(lv);
     let secs = 0;
-    tids.forEach(id => {
+    tids.forEach((id, k) => {
       const t = tuneById(id);
       if (!t) return;
-      const sd = 60 / bpm / t.slotsPerBeat;
+      const sd = 60 / tuneBpm(lv, k) / t.slotsPerBeat;
       const play = t.practice[lv.set ? 0 : lv.part].play;
       let slots = 0;
       play.forEach(([, a, b]) => { for (let i = a; i <= b; i++) slots += t.bars[i].slots; });
@@ -333,6 +337,7 @@
       }).join('');
     }
     renderHero();
+    renderMySet();
     showStreak();
   }
   $('catTabs').addEventListener('click', e => {
@@ -346,6 +351,80 @@
     const b = e.target.closest('.lvl');
     if (b && !b.disabled) play(b.dataset.id, { demo: $('demoPick').checked });
   });
+
+  // ---- Build your own set: pick any tunes, in any order ----
+  // G.mySet is just a list of tune ids, e.g. ['kesh', 'morrisons'], saved with
+  // your progress. mySetLevel() turns it into a level shaped like the built-in
+  // Session Sets, so the highway, band, scoring and demo all work unchanged.
+  const mySetTunes = () => (Array.isArray(G.mySet) ? G.mySet : []).filter(tuneById);
+  function mySetLevel() {
+    const ids = mySetTunes();
+    if (!ids.length) return null;
+    // Tunes of the same kind share the tempo of the first one, so a jig set
+    // holds one steady speed. A new kind of tune brings its own.
+    const tempoOf = {};
+    const bpms = ids.map(id => {
+      const t = tuneById(id);
+      const kind = `${tuneCategory(id, [{}])}-${t.beatsPerBar}-${t.slotsPerBeat}`;
+      const session = LEVELS.find(l => l.id === `${id}-session`);
+      return tempoOf[kind] = tempoOf[kind] || (session ? session.bpm : t.bpm || 100);
+    });
+    const names = ids.map(id => tuneById(id).name).join(' → ');
+    // The tunes are part of the id, so each set you build keeps its own best score.
+    return { id: `myset:${ids.join('+')}`, tune: 'myset', name: 'My set', desc: names, part: 0,
+      bpm: bpms[0], bpms, needs: null, repeat: 2, set: ids, setName: 'My set', mine: true };
+  }
+  function renderMySet() {
+    const ids = mySetTunes(), lv = mySetLevel();
+    const list = $('mySetList');
+    list.textContent = '';
+    ids.forEach((id, i) => {
+      const t = tuneById(id), li = document.createElement('li');
+      const text = document.createElement('div'), name = document.createElement('b'), meta = document.createElement('span');
+      name.textContent = t.name; meta.textContent = t.meta || ''; meta.className = 'small';
+      text.append(name, meta);
+      li.append(text);
+      [['up', '↑', `Move ${t.name} earlier`, i === 0], ['down', '↓', `Move ${t.name} later`, i === ids.length - 1], ['remove', '✕', `Remove ${t.name}`, false]]
+        .forEach(([act, sign, label, off]) => {
+          const b = document.createElement('button');
+          b.type = 'button'; b.textContent = sign; b.disabled = off;
+          b.dataset.act = act; b.dataset.i = i; b.setAttribute('aria-label', label);
+          li.append(b);
+        });
+      list.append(li);
+    });
+    const best = lv && G.best[lv.id];
+    $('mySetInfo').textContent = lv
+      ? `${bpmText(lv)} · each tune ${effectiveRounds(lv)}× · ${estDurationStr(lv)}${best ? ` · best ${best.score.toLocaleString()} (${best.grade})` : ''}`
+      : 'Add tunes in the order you want to play them. They run straight into each other.';
+    $('mySetPlay').disabled = $('mySetHear').disabled = !lv;
+  }
+  function fillMySetPicker() {
+    const groups = {};
+    T.TUNES.forEach(t => { const c = tuneCategory(t.id, [{}]); (groups[c] = groups[c] || []).push(t); });
+    [['jigs', 'Jigs & slides'], ['reels', 'Reels'], ['polkas', 'Polkas'], ['hornpipes', 'Hornpipes'], ['christmas', 'Christmas'], ['custom', 'Custom ABC']].forEach(([c, label]) => {
+      if (!groups[c]) return;
+      const og = document.createElement('optgroup');
+      og.label = label;
+      groups[c].forEach(t => og.append(new Option(t.name, t.id)));
+      $('mySetAdd').append(og);
+    });
+  }
+  const changeMySet = ids => { G.mySet = ids; save(); renderMySet(); };
+  $('mySetAdd').onchange = e => {
+    if (e.target.value) changeMySet([...mySetTunes(), e.target.value]);
+    e.target.value = '';                   // back to "Add a tune…", ready for the next
+  };
+  $('mySetList').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const ids = mySetTunes(), i = +b.dataset.i;
+    const [moved] = ids.splice(i, 1);      // take the tune out…
+    if (b.dataset.act !== 'remove') ids.splice(i + (b.dataset.act === 'up' ? -1 : 1), 0, moved);   // …and put it back one place over
+    changeMySet(ids);
+  });
+  $('mySetPlay').onclick = () => { const lv = mySetLevel(); if (lv) play(lv.id); };
+  $('mySetHear').onclick = () => { const lv = mySetLevel(); if (lv) play(lv.id, { demo: true }); };
 
   // ---- Microphone (YIN disabled in game mode; released cleanly when returning to levels) ----
   let ctx = null, analyser = null, micStream = null, micSource = null, buf = null, timer = null, wakeLock = null;
@@ -479,7 +558,8 @@
   }
 
   async function play(id, opts = {}) {
-    level = LEVELS.find(l => l.id === id) || LEVELS[0];
+    const mine = mySetLevel();
+    level = mine && mine.id === id ? mine : LEVELS.find(l => l.id === id) || LEVELS[0];
     isDemo = !!opts.demo;
     if (isDemo) {
       stopMic();
@@ -505,18 +585,17 @@
     r.band = TradBand.create(ctx, r.bus, mixForRun);
     r.band.schedule({
       begin: beginTime,
-      sd: r.sd,
-      slotsPerBeat: r.tune.slotsPerBeat,
-      beatsPerBar: r.tune.beatsPerBar,
+      sections: r.sections,
       bars: r.bars,
-      swing: r.swing,
       transpose: r.capo,
       startSlot,
       withClicks: true,
       demoNotes: r.demo ? r.notes.slice(r.judged) : null
     });
     r.band.crowdMood(0.3 + 0.12 * r.mult);
-    r.firstClick = beginTime - r.beat * r.tune.beatsPerBar;
+    const sec = r.map.sectionAt(startSlot);
+    r.countBeat = sec.sd * sec.slotsPerBeat;
+    r.firstClick = beginTime - r.countBeat * sec.beatsPerBar;
   }
 
   function start() {
@@ -528,19 +607,23 @@
     const rounds = effectiveRounds(level);
     const sd = 60 / playBpm / tune.slotsPerBeat;
     const beat = sd * tune.slotsPerBeat;
-    const swing = !!(G.swing && tune.swing);
     const acc = isAcc();
     const capo = acc ? 0 : (G.capo || 0);
 
     const notes = [];
     const bars = [];
     const barMeta = [];
+    const sections = []; // one per tune: where it starts, its speed and its beat pattern
     const segments = []; // one segment per (tune, round) for clean set/multi-round heatmaps
     let slots = 0;
     let prevFret = null;
 
-    tuneIds.forEach(tid => {
+    tuneIds.forEach((tid, k) => {
       const curTune = tuneById(tid);
+      const curBpm = tuneBpm(level, k);
+      const swing = !!(G.swing && curTune.swing);
+      const curSd = 60 / curBpm / curTune.slotsPerBeat;
+      sections.push({ slot: slots, sd: curSd, slotsPerBeat: curTune.slotsPerBeat, beatsPerBar: curTune.beatsPerBar, swing });
       const partIdx = level.set ? 0 : level.part;
       const playPlan = curTune.practice[partIdx].play;
       for (let rr = 0; rr < rounds; rr++) {
@@ -548,7 +631,7 @@
         const segLabel = level.set
           ? `${curTune.name}${rounds > 1 ? ` (${rr + 1}/${rounds})` : ''}`
           : (rounds > 1 ? `Round ${rr + 1}` : curTune.name);
-        segments.push({ idx: segIdx, tuneId: curTune.id, tuneName: curTune.name, partIdx, round: rr + 1, label: segLabel });
+        segments.push({ idx: segIdx, tuneId: curTune.id, tuneName: curTune.name, bpm: curBpm, partIdx, round: rr + 1, label: segLabel });
         let firstBarOfRound = true;
         playPlan.forEach(([label, a, b]) => {
           for (let i = a; i <= b; i++) {
@@ -568,6 +651,7 @@
               tuneName: curTune.name,
               startSlot: slots,
               slots: bar.slots,
+              dur: bar.slots * curSd,
               label: displayLabel,
               chords: (bar.chords || []).map(c => c.slice())
             });
@@ -579,7 +663,8 @@
                 midi: rm.midi + capo,
                 si: rm.si,
                 fret: rm.fret,
-                len: n.len * sd,
+                sd: curSd,
+                len: n.len * curSd,
                 long: n.len >= 2,
                 at: swungSlot,
                 barNum,
@@ -613,7 +698,11 @@
       barMeta.forEach(bm => { bm.chords = bm.chords.map(([sl, nm]) => [sl, ACC.transposeChord(nm, shiftOf[bm.tuneId])]); });
       accBars = bars.map((b, i) => Object.assign({}, b, { chords: barMeta[i].chords.map(c => c.slice()) }));
       if (G.bassLane) {
-        const plan = ACC.planBass(notes, barMeta, tune.slotsPerBeat, ACC_BOX);
+        const plan = sections.flatMap((sec, k) => {
+          const to = k + 1 < sections.length ? sections[k + 1].slot : slots;
+          const here = s => s >= sec.slot - 0.001 && s < to - 0.001;
+          return ACC.planBass(notes.filter(n => here(n.at)), barMeta.filter(b => here(b.startSlot)), sec.slotsPerBeat, ACC_BOX);
+        });
         bassNotes = plan.map(p => ({ at: p.at, si: 10 + p.button - 1, dir: p.dir, kind: p.kind, chord: p.chord, swap: p.swap }));
       }
     }
@@ -632,20 +721,21 @@
     const t0 = ctx.currentTime + 0.25;
     const lead = isDemo ? Math.max(1.8, beat * tune.beatsPerBar) : Math.max(3, beat * tune.beatsPerBar);
     const begin = t0 + lead;
-    bassNotes.forEach(b => { b.due = begin + b.at * sd; });
+    const map = TradBand.tempoMap(sections);
+    bassNotes.forEach(b => { b.due = begin + map.secAt(b.at); });
     notes.forEach((n, idx) => {
-      n.due = begin + n.at * sd;
+      n.due = begin + map.secAt(n.at);
       const nextAt = idx + 1 < notes.length ? notes[idx + 1].at : slots;
-      n.len = Math.max(0.08, (nextAt - n.at) * sd);
+      n.len = Math.max(0.08, map.secAt(nextAt) - map.secAt(n.at));
     });
     barMeta.forEach(bm => {
-      bm.due = begin + bm.startSlot * sd;
-      bm.chordTimes = bm.chords.map(([s, name]) => [begin + (bm.startSlot + s) * sd, name]);
+      bm.due = begin + map.secAt(bm.startSlot);
+      bm.chordTimes = bm.chords.map(([s, name]) => [begin + map.secAt(bm.startSlot + s), name]);
     });
 
     run = {
-      tune, playBpm, rounds, swing, capo, notes, bars: accBars, barMeta, segments, totalSlots: slots, demo: isDemo, acc, bassNotes, bass: acc && bassNotes.length > 0,
-      sd, beat, begin, t0, judged: 0, demoBooked: 0, score: 0, streak: 0, bestStreak: 0, mult: 1,
+      tune, playBpm, rounds, sections, map, capo, notes, bars: accBars, barMeta, segments, totalSlots: slots, demo: isDemo, acc, bassNotes, bass: acc && bassNotes.length > 0,
+      beat, begin, t0, judged: 0, demoBooked: 0, score: 0, streak: 0, bestStreak: 0, mult: 1,
       perfect: 0, good: 0, miss: 0, fx: [], sparks: [], strVib: Array(14).fill(-9),
       callout: null,
       end: notes[notes.length - 1].due + notes[notes.length - 1].len + 0.6,
@@ -658,12 +748,18 @@
     $('road').classList.toggle('tall', run.bass);   // 14 lanes need more height
     scheduleBandForRun(run, 0, begin);
     $('lvlTune').textContent = `${tune.name}${acc ? ` · ${ACC_BOX} box` : capo ? ` · Capo ${capo}` : ''}`;
-    $('lvlName').textContent = `${isDemo ? 'Demo · ' : ''}${level.name} (${playBpm} bpm${!level.fixedRepeat && rounds > 1 ? ` · ${rounds}×` : ''})`;
+    $('lvlName').textContent = `${isDemo ? 'Demo · ' : ''}${level.name} (${bpmText(level)}${!level.fixedRepeat && rounds > 1 ? ` · ${rounds}×` : ''})`;
     $('pauseBtn').innerHTML = 'Pause <kbd>P</kbd>';
     $('pauseBtn').disabled = false;
     $('results').classList.remove('show');
     hud();
     raf = requestAnimationFrame(draw);
+  }
+
+  // The slot where the beat containing `slot` begins.
+  function beatStart(map, slot) {
+    const sec = map.sectionAt(slot);
+    return sec.slot + Math.floor((slot - sec.slot) / sec.slotsPerBeat) * sec.slotsPerBeat;
   }
 
   function togglePause() {
@@ -673,8 +769,8 @@
       run.paused = true;
       const elapsedSec = Math.max(0, ctx.currentTime - run.begin);
       // Resume cleanly from the start of the current beat (never before judged notes).
-      const rawSlot = elapsedSec / run.sd;
-      const minSlot = run.judged < run.notes.length ? Math.max(0, Math.floor(run.notes[run.judged].at / run.tune.slotsPerBeat) * run.tune.slotsPerBeat) : rawSlot;
+      const rawSlot = run.map.slotAt(elapsedSec);
+      const minSlot = run.judged < run.notes.length ? beatStart(run.map, run.notes[run.judged].at) : rawSlot;
       run.pausedAtSlot = Math.max(0, Math.min(rawSlot, minSlot));
       if (run.band) { try { run.band.stop(); } catch (e) {} }
       cancelAnimationFrame(raf);
@@ -684,12 +780,14 @@
       // Resume: give a 1-bar count-in into `pausedAtSlot`.
       run.paused = false;
       const resumeSlot = run.pausedAtSlot;
-      const newResumeTime = ctx.currentTime + 0.15 + run.beat * run.tune.beatsPerBar;
-      const newBegin = newResumeTime - resumeSlot * run.sd;
+      const sec = run.map.sectionAt(resumeSlot);
+      const newResumeTime = ctx.currentTime + 0.15 + sec.sd * sec.slotsPerBeat * sec.beatsPerBar;
+      const newBegin = newResumeTime - run.map.secAt(resumeSlot);
       const shift = newBegin - run.begin;
       run.begin = newBegin;
       run.end += shift;
       run.notes.forEach(n => { n.due += shift; n.booked = false; });
+      run.bassNotes.forEach(b => { b.due += shift; });
       run.barMeta.forEach(bm => {
         bm.due += shift;
         bm.chordTimes.forEach(ct => { ct[0] += shift; });
@@ -722,7 +820,6 @@
     $('heard').textContent = `Heard ${ev.name}`;
     if (!run || run.done || run.paused || run.demo) return;
     const t = ev.time - G.lat / 1000;
-    const { early, late } = windows(run.sd);
 
     // Filter out our own fiddle coming back through laptop speakers: match pitch
     // class AND echo arrival window, without blocking a real upcoming note due now.
@@ -744,6 +841,7 @@
 
     for (let k = run.judged; k < run.notes.length; k++) {
       const n = run.notes[k];
+      const { early, late } = windows(n.sd);
       if (n.due - early > t) break;
       if (n.state || t > n.due + late) continue;
       if (P.matches(ev, n.midi, G.oct || run.acc)) {
@@ -825,8 +923,7 @@
     }
 
     // Mark notes whose window has passed as missed.
-    const { late } = windows(r.sd);
-    while (!r.demo && r.judged < r.notes.length && now - G.lat / 1000 > r.notes[r.judged].due + late) {
+    while (!r.demo && r.judged < r.notes.length && now - G.lat / 1000 > r.notes[r.judged].due + windows(r.notes[r.judged].sd).late) {
       const n = r.notes[r.judged++];
       if (!n.state) {
         n.state = 'miss'; r.miss++; r.streak = 0; r.mult = 1;
@@ -853,7 +950,7 @@
     const laneCol = r.acc ? ACC_LANE_COL.concat(['#c9b48f', '#c9b48f', '#c9b48f', '#c9b48f']) : STRING_COL;
     const top = railH + 10, laneH = (H - top - 14) / nLanes;
     const hitX = Math.max(90, W * 0.14);
-    const pps = (W - hitX) / lookaheadFor(r.sd);
+    const pps = (W - hitX) / lookaheadFor(Math.min(...r.sections.map(s => s.sd)));   // one scroll speed, set by the fastest tune
     const xAt = time => hitX + (time - now) * pps;
     const strings = r.acc ? (r.bass ? ACC_LANES.concat(accBassLanes()) : ACC_LANES) : currentTuning().labels;
 
@@ -882,21 +979,28 @@
     }
 
     // Beat lines scroll with the music, brighter on each bar.
-    for (let b = Math.floor((now - r.begin) / r.beat) - 2; ; b++) {
-      const x = xAt(r.begin + b * r.beat);
-      if (x > W) break;
-      if (x < 0) continue;
-      const isBar = ((b % r.tune.beatsPerBar) + r.tune.beatsPerBar) % r.tune.beatsPerBar === 0;
-      g2.fillStyle = isBar ? 'rgba(207,211,214,.35)' : 'rgba(207,211,214,.12)';
-      g2.fillRect(x - 1, top, isBar ? 3 : 2, H - top - 14);
-    }
+    r.sections.forEach((sec, k) => {
+      const beat = sec.sd * sec.slotsPerBeat;
+      const from = r.begin + r.map.secAt(sec.slot);
+      // Lines run on past the end of the last tune, and before the start of the first.
+      const to = k + 1 < r.sections.length ? r.begin + r.map.secAt(r.sections[k + 1].slot) - 0.001 : Infinity;
+      const b0 = Math.floor((now - from) / beat) - Math.ceil(hitX / pps / beat) - 1;
+      for (let b = k ? Math.max(0, b0) : b0; from + b * beat < to; b++) {
+        const x = xAt(from + b * beat);
+        if (x > W) break;
+        if (x < 0) continue;
+        const isBar = ((b % sec.beatsPerBar) + sec.beatsPerBar) % sec.beatsPerBar === 0;
+        g2.fillStyle = isBar ? 'rgba(207,211,214,.35)' : 'rgba(207,211,214,.12)';
+        g2.fillRect(x - 1, top, isBar ? 3 : 2, H - top - 14);
+      }
+    });
 
     // Section markers and chord symbols scrolling along the top rail.
     g2.textBaseline = 'middle';
     for (const bm of r.barMeta) {
       const bx = xAt(bm.due);
       if (bx > W + 80) break;
-      if (bx + bm.slots * r.sd * pps < -80) continue;
+      if (bx + bm.dur * pps < -80) continue;
       let labelRight = -Infinity;
       if (bm.label) {
         const lx = Math.max(hitX + 4, bx + 4);
@@ -1095,13 +1199,13 @@
     // Count-in banner (initial or post-pause) and progress bar.
     const countTarget = r.resumeUntil && now < r.resumeUntil ? r.resumeUntil : (now < r.begin ? r.begin : 0);
     if (countTarget) {
-      const beatsLeft = Math.ceil((countTarget - now) / r.beat);
+      const beatsLeft = Math.ceil((countTarget - now) / r.countBeat);
       const readyTip = r.acc
         ? 'Each lane is a button: 1 (nearest your chin) at the top, 10 at the bottom. Red → = push the bellows in, blue ← = pull them out.'
         : level.set ? level.desc : r.tune.tip;
       $('banner').innerHTML = now >= r.firstClick
         ? `<b>${beatsLeft}</b>`
-        : `<b>Get ready</b><span class="small">${r.playBpm} bpm · ${readyTip}</span>`;
+        : `<b>Get ready</b><span class="small">${bpmText(level)} · ${readyTip}</span>`;
     } else if ($('banner').innerHTML) {
       $('banner').innerHTML = '';
     }
@@ -1134,7 +1238,7 @@
     }
     if (passes(grade)) r.band.cheer(grade === 'S' ? 1.6 : 1.1);
     const opened = r.demo ? [] : LEVELS.filter(l => unlocked(l) && !wasOpen.includes(l.id));
-    const next = LEVELS[LEVELS.indexOf(level) + 1];
+    const next = level.mine ? null : LEVELS[LEVELS.indexOf(level) + 1];
 
     // Per-bar (or per-round/tune segment for long sets) breakdown for heatmap & Practice drill link.
     const practiceBase = $('practiceLink').getAttribute('href') || 'index.html';
@@ -1151,7 +1255,7 @@
       });
       const worstSeg = segStats.slice().sort((a, b) => b.misses - a.misses)[0];
       if (worstSeg && worstSeg.misses > 0) {
-        drillUrl = `${practiceBase}?tune=${encodeURIComponent(worstSeg.tuneId)}&part=${worstSeg.partIdx}&bpm=${r.playBpm}`;
+        drillUrl = `${practiceBase}?tune=${encodeURIComponent(worstSeg.tuneId)}&part=${worstSeg.partIdx}&bpm=${worstSeg.bpm}`;
         drillLabel = `Practise ${worstSeg.tuneName}`;
       }
       heatmapHtml = `<div class="heatmap" title="Section accuracy (green = clean, gold = early/late, red = missed notes)">` +
@@ -1207,7 +1311,7 @@
       `<div>${heatmapHtml}` +
       `${opened.map(l => `<p class="unlock">Unlocked: ${levelGroupName(l)}, ${l.name}</p>`).join('')}` +
       `${counted ? `<p class="small">Practice counted for today. Streak: ${G.day.streak} day${G.day.streak > 1 ? 's' : ''}.</p>` : ''}` +
-      `${r.demo ? '<p class="small">That was an automated demo preview. Grab your guitar and press Play for real to try it with your mic!</p>' : (passes(grade) ? '' : '<p class="small">Get a B (70%) to unlock the next level.</p>')}` +
+      `${r.demo ? '<p class="small">That was an automated demo preview. Grab your guitar and press Play for real to try it with your mic!</p>' : (passes(grade) || level.mine ? '' : '<p class="small">Get a B (70%) to unlock the next level.</p>')}` +
       `<div class="btns">` +
       (r.demo ? `<button type="button" class="go" id="playReal">Play for real (with mic)</button><button type="button" id="again">Watch demo again <kbd>Space</kbd></button>`
               : `<button type="button" class="go" id="again">Play again <kbd>Space</kbd></button>`) +
@@ -1346,6 +1450,7 @@
     }
   });
 
+  fillMySetPicker();
   renderMenu();
 
   // Hook for automated tests only.

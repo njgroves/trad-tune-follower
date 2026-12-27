@@ -12,6 +12,15 @@ function check(cond, msg) {
   if (!cond) { console.log('FAIL:', msg); failures++; }
 }
 
+// Tempo map: a jig section (0.25 s per slot) running into a reel section (0.2 s).
+{
+  const map = require('../band.js').tempoMap([{ slot: 0, sd: 0.25 }, { slot: 12, sd: 0.2 }]);
+  const near = (a, b) => Math.abs(a - b) < 1e-9;
+  check(near(map.secAt(6), 1.5) && near(map.secAt(12), 3) && near(map.secAt(17), 4), 'tempoMap: slots to seconds across a tempo change');
+  check([0, 5, 12, 20].every(s => near(map.slotAt(map.secAt(s)), s)), 'tempoMap: seconds back to slots');
+  check(map.sectionAt(11.9).sd === 0.25 && map.sectionAt(12).sd === 0.2, 'tempoMap: section lookup at the join');
+}
+
 // 0. Unit tests for bug fixes and new features.
 {
   // Zero-growth false match regression test

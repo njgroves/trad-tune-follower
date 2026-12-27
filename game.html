@@ -264,6 +264,19 @@ main{padding:clamp(14px,2vw,24px) max(3vw,16px) 48px;max-width:1420px;margin:0 a
 .hm-bar.warn{background:var(--brass)}
 .hm-bar.bad{background:var(--miss);color:#fff}
 
+/* Build your own set */
+.myset{padding:16px 18px;border-radius:16px;margin-bottom:16px;background:rgba(33,22,16,.78);border:1px solid var(--line)}
+.myset ol{list-style:none;counter-reset:n;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.myset ol:empty{display:none}
+.myset li{counter-increment:n;display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;background:var(--bg2);border:1px solid var(--line)}
+.myset li::before{content:counter(n);width:22px;flex:none;text-align:center;font:800 18px Archivo,sans-serif;color:var(--brass-hi)}
+.myset li div{flex:1}
+.myset li b,.myset li .small{display:block}
+.myset li button{width:44px;min-height:44px;padding:0;flex:none}
+.myset-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.myset-row select{min-height:44px;flex:1 1 200px;max-width:320px}
+.myset-row button{min-height:44px}
+
 /* Collapsible panels */
 details{margin-top:16px;background:rgba(33,22,16,.84);border:1px solid var(--line);border-radius:14px;padding:0 18px}
 summary{cursor:pointer;min-height:48px;display:flex;align-items:center;font-weight:700;color:var(--ink)}
@@ -285,6 +298,8 @@ details p{max-width:74ch;margin:0 0 10px}
 }
 @media(max-width:560px){
   .levels{grid-template-columns:minmax(0,1fr)}
+  .myset-row select{flex-basis:100%;max-width:none}
+  .myset-row button{flex:1}
   .opts input[type=search]{width:100%}
 }
 </style>
@@ -330,6 +345,17 @@ details p{max-width:74ch;margin:0 0 10px}
       <div class="hero-actions">
         <button type="button" class="go" id="continueBtn">Play next <kbd>Space</kbd></button>
         <button type="button" id="demoBtn">Watch demo</button>
+      </div>
+    </div>
+
+    <div class="myset">
+      <h2>Build your own set</h2>
+      <div class="small" id="mySetInfo" style="margin-top:4px"></div>
+      <ol id="mySetList"></ol>
+      <div class="myset-row">
+        <select id="mySetAdd" aria-label="Add a tune to your set"><option value="">Add a tune…</option></select>
+        <button type="button" class="go" id="mySetPlay" title="Play along on your instrument, with the mic">Play it</button>
+        <button type="button" id="mySetHear" title="Listen to the set, no mic needed">Hear it</button>
       </div>
     </div>
 
@@ -463,12 +489,12 @@ details p{max-width:74ch;margin:0 0 10px}
   </details>
 </main>
 
-<script src="pitch.js?v=20261224c"></script>
-<script src="abc.js?v=20261224c"></script>
-<script src="tunes.js?v=20261224c"></script>
-<script src="miccheck.js?v=20261224c"></script>
-<script src="band.js?v=20261224c"></script>
-<script src="accordion.js?v=20261224c"></script>
-<script src="game.js?v=20261224c"></script>
+<script src="pitch.js?v=20261227a"></script>
+<script src="abc.js?v=20261227a"></script>
+<script src="tunes.js?v=20261227a"></script>
+<script src="miccheck.js?v=20261227a"></script>
+<script src="band.js?v=20261227a"></script>
+<script src="accordion.js?v=20261227a"></script>
+<script src="game.js?v=20261227a"></script>
 </body>
 </html>
