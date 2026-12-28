@@ -226,7 +226,7 @@
   }
 
   // ---- Levels screen (with category tabs, search, progress hero, and medal badges) ----
-  let activeCat = 'all', searchQuery = '';
+  let activeCat = T.linkedTuneId ? 'custom' : 'all', searchQuery = '';
   function tuneCategory(gid, lvs) {
     if (lvs[0].set) return 'sets';
     const t = tuneById(gid);

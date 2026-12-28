@@ -978,7 +978,7 @@
   function applyUrlParams() {
     try {
       const q = new URLSearchParams(window.location.search);
-      const tid = q.get('tune');
+      const tid = q.get('tune') || T.linkedTuneId;
       if (tid) {
         const idx = T.TUNES.findIndex(t => t.id === tid);
         if (idx >= 0) { S.tune = idx; S.tuneId = tid; S.part = 0; }

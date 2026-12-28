@@ -800,7 +800,10 @@ F|EBBA B2EB|B2AB dBAG|(3FED AD BDAD|FDFA dAFD|EBBA B2EB|B2AB defg|afef dBAF|DEFD
     const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'tune';
     const id = opts.id || `custom-${slug}-${Date.now().toString(36).slice(-4)}`;
     const def = { id, name: title, abc: abcText.trim(), custom: true };
+    // Use the tune's own Q: tempo line (e.g. "Q:1/4=70") if it has one.
+    const q = /^Q:\s*(?:[^=\n]*=)?\s*(\d+)/m.exec(abcText);
     if (opts.bpm) def.bpm = +opts.bpm;
+    else if (q && +q[1] >= 30 && +q[1] <= 240) def.bpm = +q[1];
     const tune = ABC.tuneFromABC(def);
     const existing = TUNES.findIndex(t => t.id === id);
     if (existing >= 0) TUNES[existing] = tune;
@@ -818,6 +821,28 @@ F|EBBA B2EB|B2AB dBAG|(3FED AD BDAD|FDFA dAFD|EBBA B2EB|B2AB defg|afef dBAF|DEFD
   loadCustomDefs().forEach(def => {
     try { TUNES.push(ABC.tuneFromABC(Object.assign({ custom: true }, def))); } catch (e) {}
   });
+
+  // ---- One-tap tune links: page.html#addtune=<base64url ABC> ----
+  // The part of a link after "#" never leaves the browser, so the tune
+  // travels only inside the link itself. We save it as a custom tune here
+  // (same id each time, so tapping the link twice doesn't make a copy),
+  // then tidy the address bar. `linkedTuneId` tells the page what arrived.
+  let linkedTuneId = null;
+  try {
+    const m = /[#&]addtune=([A-Za-z0-9_-]+)/.exec(location.hash || '');
+    if (m) {
+      const b64 = m[1].replace(/-/g, '+').replace(/_/g, '/');
+      const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+      const abcText = new TextDecoder().decode(bytes);
+      const title = (ABC.parseABC(abcText).meta.T || 'Linked tune').trim();
+      const id = 'custom-link-' + title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      addCustomABC(abcText, { id });
+      linkedTuneId = id;
+      history.replaceState(null, '', location.pathname + location.search);
+    }
+  } catch (e) { console.warn('Could not read tune link', e); }
+  // If a tune link is opened while the page is already showing, reload so it is read.
+  try { addEventListener('hashchange', () => { if (/addtune=/.test(location.hash)) location.reload(); }); } catch (e) {}
 
   // ---- Export / Import progress, settings & custom ABC tunes ----
   const BACKUP_KEYS = [SHARED_KEY, 'trad-follower-v1', 'trad-game-v1', CUSTOM_KEY];
@@ -850,7 +875,7 @@ F|EBBA B2EB|B2AB dBAG|(3FED AD BDAD|FDFA dAFD|EBBA B2EB|B2AB defg|afef dBAF|DEFD
     return count;
   }
 
-  const api = { TUNES, parseTab, OPEN, TUNINGS, swingSlot, pickDirections, remapNote, loadShared, saveShared, addCustomABC, removeCustomABC, exportBackup, importBackup };
+  const api = { TUNES, linkedTuneId, parseTab, OPEN, TUNINGS, swingSlot, pickDirections, remapNote, loadShared, saveShared, addCustomABC, removeCustomABC, exportBackup, importBackup };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TradTunes = api;
 })(typeof window !== 'undefined' ? window : globalThis);
